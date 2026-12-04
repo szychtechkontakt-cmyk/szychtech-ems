@@ -93,35 +93,60 @@ if (-not (Wait-HomeAssistant)) {
 }
 
 # 4. Tunel + przeglądarka
+function Stop-OldForwards {
+    # Stare tunele trzymałyby port i blokowały nowy ("bind: Only one usage").
+    Get-CimInstance Win32_Process -Filter "Name = 'gh.exe'" |
+        Where-Object { $_.CommandLine -match 'ports forward' } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+}
+
+function Test-LocalHa {
+    try {
+        $resp = Invoke-WebRequest "http://localhost:$Port/" -UseBasicParsing -TimeoutSec 8
+        return ($resp.StatusCode -eq 200)
+    } catch {
+        return $false
+    }
+}
+
 $browserOpened = $false
-while ($true) {
-    Write-Step "Zestawiam tunel: http://localhost:$Port"
-    $fwd = Start-Process -FilePath $gh -NoNewWindow -PassThru `
-        -ArgumentList 'codespace', 'ports', 'forward', "${Port}:8123", '-c', $name
-    $ok = $false
-    for ($i = 0; $i -lt 30 -and -not $fwd.HasExited; $i++) {
-        try {
-            $resp = Invoke-WebRequest "http://localhost:$Port/" -UseBasicParsing -TimeoutSec 5
-            if ($resp.StatusCode -eq 200) { $ok = $true; break }
-        } catch { }
-        Start-Sleep -Seconds 1
+try {
+    while ($true) {
+        Stop-OldForwards
+        Write-Step "Zestawiam tunel: http://localhost:$Port"
+        $fwd = Start-Process -FilePath $gh -NoNewWindow -PassThru `
+            -ArgumentList 'codespace', 'ports', 'forward', "${Port}:8123", '-c', $name
+        $ok = $false
+        for ($i = 0; $i -lt 30 -and -not $fwd.HasExited; $i++) {
+            if (Test-LocalHa) { $ok = $true; break }
+            Start-Sleep -Seconds 1
+        }
+        if ($ok) {
+            if (-not $browserOpened) {
+                Start-Process "http://localhost:$Port/"
+                $browserOpened = $true
+            }
+            Write-Host ''
+            Write-Host "Home Assistant: http://localhost:$Port" -ForegroundColor Green
+            Write-Host 'NIE ZAMYKAJ tego okna - utrzymuje połączenie z Home Assistant.' -ForegroundColor Yellow
+            Write-Host 'Zamknięcie okna rozłącza podgląd (Codespace wyłączy się sam po 30 min bezczynności).'
+            # Nadzór: tunel uznajemy za zerwany dopiero po 3 kolejnych porażkach.
+            $failures = 0
+            while (-not $fwd.HasExited -and $failures -lt 3) {
+                Start-Sleep -Seconds 10
+                if (Test-LocalHa) { $failures = 0 } else { $failures++ }
+            }
+        }
+        Write-Step 'Połączenie z Home Assistant zerwane - łączę ponownie...'
+        Stop-OldForwards
+        Start-Sleep -Seconds 5
+        if (-not (Wait-HomeAssistant 10)) {
+            Write-Host 'Home Assistant nie odpowiada. Uruchom skrót ponownie.' -ForegroundColor Red
+            Read-Host 'Enter zamyka okno'
+            exit 1
+        }
     }
-    if ($ok -and -not $browserOpened) {
-        Start-Process "http://localhost:$Port/"
-        $browserOpened = $true
-    }
-    if ($ok) {
-        Write-Host ''
-        Write-Host "Home Assistant: http://localhost:$Port" -ForegroundColor Green
-        Write-Host 'NIE ZAMYKAJ tego okna - utrzymuje połączenie z Home Assistant.' -ForegroundColor Yellow
-        Write-Host 'Zamknięcie okna rozłącza podgląd (Codespace wyłączy się sam po 30 min bezczynności).'
-    }
-    if (-not $fwd.HasExited) { $fwd.WaitForExit() }
-    Write-Step 'Tunel się rozłączył - łączę ponownie...'
-    Start-Sleep -Seconds 5
-    if (-not (Wait-HomeAssistant 10)) {
-        Write-Host 'Home Assistant nie odpowiada. Uruchom skrót ponownie.' -ForegroundColor Red
-        Read-Host 'Enter zamyka okno'
-        exit 1
-    }
+} finally {
+    # Zamknięcie okna lub Ctrl+C: nie zostawiamy osieroconego tunelu.
+    Stop-OldForwards
 }

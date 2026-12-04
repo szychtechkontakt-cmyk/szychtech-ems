@@ -57,10 +57,16 @@ python -m pytest tests/integration -o asyncio_mode=auto
 
 ### Try it in a running Home Assistant
 
-Open the repository in **GitHub Codespaces** (Code -> Codespaces -> Create).
-The dev container installs Home Assistant and starts it with this
-integration loaded; open the forwarded port 8123. On Linux or WSL run
-`bash scripts/setup` once, then `bash scripts/develop`.
+**Windows (one click):** run `scripts/windows/Start-HaCodespace.ps1`
+(requires GitHub CLI logged in with the `codespace` scope). It creates or
+wakes a GitHub Codespace, starts Home Assistant with this integration,
+forwards port 8123 to `http://localhost:8123` and opens the browser. Keep
+its window open; it reconnects automatically after Home Assistant restarts.
+
+**Linux / WSL:** run `bash scripts/setup` once, then `bash scripts/develop`.
+
+The dev container (`.devcontainer/`) installs Home Assistant on first start
+and runs it supervised: restarts from the UI and crashes are recovered.
 
 ## Placeholders to fill in before publishing
 
