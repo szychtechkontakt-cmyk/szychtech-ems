@@ -25,7 +25,5 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # TODO(placeholder): remove "description topics" after setting the
-          # repository description and topics on GitHub, and "brands" after
-          # the brand images are published.
-          ignore: brands description topics
+          # TODO: remove after the brand images are published.
+          ignore: brands

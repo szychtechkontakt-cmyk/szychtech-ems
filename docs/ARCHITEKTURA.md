@@ -70,8 +70,7 @@ Adaptery źródeł (encje HA, symulator, później Modbus/MQTT)
 
 ## Wartości tymczasowe do uzupełnienia
 
-- `TODO_GITHUB_LOGIN` w `manifest.json` (`codeowners`, `documentation`,
-  `issue_tracker`).
-- Lista `ignore` akcji HACS w `.github/workflows/validate.yml`.
+- `ignore: brands` w walidacji HACS (`.github/workflows/validate.yml`) - do
+  usunięcia po opublikowaniu grafik marki.
 - `homeassistant` w `hacs.json` (minimalna wersja HA) - do weryfikacji
   w etapie 2, po wyborze używanych API.

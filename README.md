@@ -26,7 +26,8 @@ architecture decisions.
 ## Installation (HACS, once released)
 
 1. HACS -> Integrations -> menu -> *Custom repositories*.
-2. Add this repository URL with category *Integration*.
+2. Add `https://github.com/szychtechkontakt-cmyk/szychtech-ems` with
+   category *Integration*.
 3. Install **SzychTech EMS** and restart Home Assistant.
 
 ## Development
@@ -56,11 +57,9 @@ python -m pytest tests/integration -o asyncio_mode=auto
 
 ## Placeholders to fill in before publishing
 
-Values marked `TODO_GITHUB_LOGIN` are intentional placeholders:
-
-- `custom_components/szychtech_ems/manifest.json`: `codeowners`,
-  `documentation`, `issue_tracker`
-- `.github/workflows/validate.yml`: temporary HACS `ignore` list
+- `.github/workflows/validate.yml`: the HACS check temporarily ignores
+  `brands` until brand images are published.
+- `hacs.json`: minimum Home Assistant version, verified in stage 2.
 
 ## Licence
 
