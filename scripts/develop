@@ -1,11 +1,24 @@
 #!/usr/bin/env bash
 # Start Home Assistant with the integration from this repository loaded.
 # The UI is served on port 8123. Run scripts/setup first.
-set -euo pipefail
+#
+# Acts as a minimal supervisor: when Home Assistant exits for a restart
+# (exit code 100, e.g. "Restart" in the UI) or crashes, it is started again.
+# A clean stop (exit code 0) ends the loop.
+set -uo pipefail
 cd "$(dirname "$0")/.."
 
 mkdir -p config
 # Home Assistant looks for custom integrations in <config>/custom_components.
 ln -sfn "$PWD/custom_components" config/custom_components
 
-exec .venv-ha/bin/hass --config config --debug
+while true; do
+    .venv-ha/bin/hass --config config --debug
+    code=$?
+    if [ "$code" -eq 0 ]; then
+        echo "Home Assistant stopped (exit code 0)."
+        break
+    fi
+    echo "Home Assistant exited with code $code, restarting in 5 s..."
+    sleep 5
+done

@@ -15,15 +15,12 @@ logbook:
 energy:
 system_health:
 
-http:
-  # Codespaces and other dev proxies forward requests to Home Assistant.
-  use_x_forwarded_for: true
-  trusted_proxies:
-    - 127.0.0.1
-    - ::1
-    - 10.0.0.0/8
-    - 172.16.0.0/12
-    - 192.168.0.0/16
+# No "http:" section on purpose. Since Home Assistant 2026.x HTTP settings
+# in YAML are deprecated: they are imported as a pending config that must be
+# confirmed in the UI within 5 minutes, otherwise Home Assistant reverts and
+# restarts. Open the dev instance through a direct port forward
+# (gh codespace ports forward 8123:8123 or scripts/windows/Start-HaCodespace.ps1),
+# which needs no proxy settings.
 
 logger:
   default: info
