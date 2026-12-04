@@ -396,6 +396,23 @@ def test_status_reports_grid_limit() -> None:
     assert sim.status is SimulationStatus.GRID_LIMIT_EXCEEDED
 
 
+def test_time_of_use_prices() -> None:
+    sim = Simulator(config(), MIDNIGHT)
+    assert sim.prices_at(MIDNIGHT.replace(hour=2)).import_per_kwh == pytest.approx(0.6)
+    assert sim.prices_at(MIDNIGHT.replace(hour=12)).import_per_kwh == pytest.approx(1.0)
+    assert sim.prices_at(MIDNIGHT.replace(hour=18)).import_per_kwh == pytest.approx(1.4)
+    assert sim.prices_at(MIDNIGHT.replace(hour=18)).export_per_kwh == pytest.approx(0.3)
+    flat = Simulator(config(time_of_use=False), MIDNIGHT)
+    assert flat.prices_at(MIDNIGHT.replace(hour=18)).import_per_kwh == 1.0
+
+
+def test_snapshot_carries_the_current_price() -> None:
+    sim = Simulator(config(), MIDNIGHT.replace(hour=18))
+    price = sim.snapshot().get(Quantity.IMPORT_PRICE)
+    assert price is not None
+    assert price.value == pytest.approx(1.4)
+
+
 def test_naive_start_is_rejected() -> None:
     with pytest.raises(ValueError, match="timezone"):
         Simulator(config(), MIDNIGHT.replace(tzinfo=None))

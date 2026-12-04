@@ -33,7 +33,12 @@ from .models import (
     Reading,
     Tariff,
 )
-from .profiles import ev_charging_w, household_load_w, pv_clear_sky_w
+from .profiles import (
+    ev_charging_w,
+    household_load_w,
+    pv_clear_sky_w,
+    time_of_use_factor,
+)
 from .units import ensure_finite
 
 SIMULATOR_SOURCE: Final = "szychtech_ems.simulator"
@@ -230,17 +235,18 @@ class EnergyTotals:
         self,
         flows: PowerFlows,
         inputs: StepInputs,
-        tariff: Tariff,
+        prices: Tariff,
         step: timedelta,
     ) -> EnergyTotals:
+        """Add one step; ``prices`` are the prices valid during the step."""
         hours = step.total_seconds() / 3600
         import_kwh = flows.grid_import_w * hours / 1000
         export_kwh = flows.grid_export_w * hours / 1000
         baseline_grid_kwh = (inputs.load_w + inputs.ev_w - inputs.pv_w) * hours / 1000
         baseline_cost = (
-            baseline_grid_kwh * tariff.import_per_kwh
+            baseline_grid_kwh * prices.import_per_kwh
             if baseline_grid_kwh >= 0
-            else baseline_grid_kwh * tariff.export_per_kwh
+            else baseline_grid_kwh * prices.export_per_kwh
         )
         return EnergyTotals(
             pv_wh=self.pv_wh + flows.pv_w * hours,
@@ -258,8 +264,8 @@ class EnergyTotals:
                 self.self_consumed_pv_wh + flows.self_consumed_pv_w * hours
             ),
             cost=self.cost
-            + import_kwh * tariff.import_per_kwh
-            - export_kwh * tariff.export_per_kwh,
+            + import_kwh * prices.import_per_kwh
+            - export_kwh * prices.export_per_kwh,
             baseline_cost=self.baseline_cost + baseline_cost,
         )
 
@@ -278,6 +284,8 @@ class SimulationConfig:
     ev_window_h: tuple[float, float] = (18.0, 22.0)
     sunrise_h: float = 6.0
     sunset_h: float = 20.0
+    # Import price follows a time-of-use profile around tariff.import_per_kwh.
+    time_of_use: bool = True
     max_step: timedelta = timedelta(minutes=1)
 
     def __post_init__(self) -> None:
@@ -332,6 +340,17 @@ class Simulator:
             ev_w=ev_charging_w(when, cfg.ev_charger_w, *cfg.ev_window_h),
         )
 
+    def prices_at(self, when: datetime) -> Tariff:
+        """Energy prices valid at ``when``."""
+        tariff = self.config.tariff
+        if not self.config.time_of_use:
+            return tariff
+        return Tariff(
+            import_per_kwh=tariff.import_per_kwh * time_of_use_factor(when),
+            export_per_kwh=tariff.export_per_kwh,
+            currency=tariff.currency,
+        )
+
     def _dispatch(self, inputs: StepInputs, step: timedelta) -> PowerFlows:
         return dispatch(
             inputs,
@@ -349,13 +368,14 @@ class Simulator:
             self._time = now - MAX_CATCH_UP
         while self._time < now:
             step = min(self.config.max_step, now - self._time)
-            inputs = self.inputs_at(self._time + step / 2)
+            middle = self._time + step / 2
+            inputs = self.inputs_at(middle)
             flows = self._dispatch(inputs, step)
             if self.config.battery is not None:
                 self._soc_pct = next_soc_pct(
                     self.config.battery, self._soc_pct, flows.battery_w, step
                 )
-            self._totals = self._totals.add(flows, inputs, self.config.tariff, step)
+            self._totals = self._totals.add(flows, inputs, self.prices_at(middle), step)
             self._flows = flows
             self._time += step
         self._status = (
@@ -381,8 +401,8 @@ class Simulator:
             Quantity.LOAD_POWER: sim(flows.load_w),
             Quantity.GRID_POWER: sim(flows.grid_w),
             Quantity.EV_POWER: sim(flows.ev_w),
-            Quantity.IMPORT_PRICE: sim(self.config.tariff.import_per_kwh),
-            Quantity.EXPORT_PRICE: sim(self.config.tariff.export_per_kwh),
+            Quantity.IMPORT_PRICE: sim(self.prices_at(self._time).import_per_kwh),
+            Quantity.EXPORT_PRICE: sim(self.prices_at(self._time).export_per_kwh),
         }
         if self.config.battery is not None:
             readings[Quantity.BATTERY_POWER] = sim(flows.battery_w)

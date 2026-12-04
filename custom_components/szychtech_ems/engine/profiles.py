@@ -38,6 +38,24 @@ def household_load_w(when: datetime, base_w: float) -> float:
     return base_w * (1.0 + morning + evening)
 
 
+NIGHT_PRICE_FACTOR = 0.6
+PEAK_PRICE_FACTOR = 1.4
+
+
+def time_of_use_factor(when: datetime) -> float:
+    """Price multiplier of a simple time-of-use tariff.
+
+    Night 22:00-06:00 is cheaper, the evening peak 17:00-21:00 is more
+    expensive, the rest of the day uses the base price.
+    """
+    hour = hour_of_day(when)
+    if hour >= 22 or hour < 6:
+        return NIGHT_PRICE_FACTOR
+    if 17 <= hour < 21:
+        return PEAK_PRICE_FACTOR
+    return 1.0
+
+
 def ev_charging_w(
     when: datetime, charger_w: float, start_h: float = 18.0, end_h: float = 22.0
 ) -> float:
