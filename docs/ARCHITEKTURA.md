@@ -58,7 +58,7 @@ Adaptery źródeł (encje HA, symulator, później Modbus/MQTT)
 
 | Etap | Zakres | Status |
 |---|---|---|
-| 1 | Szkielet repozytorium, manifest, hacs.json, CI, pusty silnik | w toku |
+| 1 | Szkielet repozytorium, manifest, hacs.json, CI, pusty silnik | zakończony |
 | 2 | Setup, unload, config flow, koordynator, sensory diagnostyczne | - |
 | 3 | `engine/models` i `engine/units` (EnergySnapshot) | - |
 | 4 | Symulator i sensory symulacji | - |
