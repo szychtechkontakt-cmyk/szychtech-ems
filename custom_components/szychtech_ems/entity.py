@@ -58,7 +58,6 @@ class SzychEmsSimulatedEntity(SzychEmsEntity):
             model=SIMULATOR_MODEL,
             sw_version=coordinator.integration_version,
             entry_type=DeviceEntryType.SERVICE,
-            via_device=(DOMAIN, entry.entry_id),
         )
 
     @property

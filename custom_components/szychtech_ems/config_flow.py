@@ -68,9 +68,7 @@ USER_DEFAULTS: dict[str, Any] = {
 }
 
 
-def _number(
-    low: float, high: float, step: float, unit: str | None = None
-) -> NumberSelector:
+def _number(low: float, high: float, step: float, unit: str) -> NumberSelector:
     return NumberSelector(
         NumberSelectorConfig(
             min=low,
