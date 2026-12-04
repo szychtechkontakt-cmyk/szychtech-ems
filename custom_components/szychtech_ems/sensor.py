@@ -1,4 +1,4 @@
-"""Diagnostic sensors for SzychTech EMS."""
+"""Sensors for SzychTech EMS: diagnostics and the simulated installation."""
 
 from __future__ import annotations
 
@@ -10,15 +10,22 @@ from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
+    SensorStateClass,
 )
-from homeassistant.const import EntityCategory
+from homeassistant.const import (
+    PERCENTAGE,
+    EntityCategory,
+    UnitOfEnergy,
+    UnitOfPower,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
 from .const import EmsStatus, OperatingMode, SourceMode
-from .coordinator import EmsDiagnosticData, SzychEmsConfigEntry
-from .entity import SzychEmsEntity
+from .coordinator import EmsCoordinator, EmsData, SimulationData, SzychEmsConfigEntry
+from .engine.simulator import SimulationConfig, SimulationStatus
+from .entity import SzychEmsEntity, SzychEmsSimulatedEntity
 
 # Coordinator-based entities do not poll on their own.
 PARALLEL_UPDATES = 0
@@ -26,9 +33,9 @@ PARALLEL_UPDATES = 0
 
 @dataclass(frozen=True, kw_only=True)
 class SzychEmsSensorEntityDescription(SensorEntityDescription):
-    """Sensor description with a function extracting the value."""
+    """Diagnostic sensor reading one value from the coordinator data."""
 
-    value_fn: Callable[[EmsDiagnosticData], StateType | datetime]
+    value_fn: Callable[[EmsData], StateType | datetime]
 
 
 DIAGNOSTIC_SENSORS: tuple[SzychEmsSensorEntityDescription, ...] = (
@@ -66,6 +73,125 @@ DIAGNOSTIC_SENSORS: tuple[SzychEmsSensorEntityDescription, ...] = (
 )
 
 
+def _always(_config: SimulationConfig) -> bool:
+    return True
+
+
+def _has_battery(config: SimulationConfig) -> bool:
+    return config.battery is not None
+
+
+def _has_ev(config: SimulationConfig) -> bool:
+    return config.ev_charger_w > 0
+
+
+@dataclass(frozen=True, kw_only=True)
+class SimulationSensorEntityDescription(SensorEntityDescription):
+    """Sensor of the simulated installation."""
+
+    value_fn: Callable[[SimulationData], StateType]
+    exists_fn: Callable[[SimulationConfig], bool] = _always
+    monetary: bool = False
+
+
+def _power(
+    key: str,
+    value_fn: Callable[[SimulationData], float],
+    exists_fn: Callable[[SimulationConfig], bool] = _always,
+) -> SimulationSensorEntityDescription:
+    return SimulationSensorEntityDescription(
+        key=key,
+        translation_key=key,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        suggested_display_precision=0,
+        value_fn=lambda data: round(value_fn(data), 1),
+        exists_fn=exists_fn,
+    )
+
+
+def _energy(
+    key: str,
+    value_fn: Callable[[SimulationData], float],
+    exists_fn: Callable[[SimulationConfig], bool] = _always,
+) -> SimulationSensorEntityDescription:
+    return SimulationSensorEntityDescription(
+        key=key,
+        translation_key=key,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=2,
+        value_fn=lambda data: round(value_fn(data) / 1000, 4),
+        exists_fn=exists_fn,
+    )
+
+
+def _money(
+    key: str, value_fn: Callable[[SimulationData], float]
+) -> SimulationSensorEntityDescription:
+    return SimulationSensorEntityDescription(
+        key=key,
+        translation_key=key,
+        device_class=SensorDeviceClass.MONETARY,
+        state_class=SensorStateClass.TOTAL,
+        suggested_display_precision=2,
+        monetary=True,
+        value_fn=lambda data: round(value_fn(data), 4),
+    )
+
+
+SIMULATION_SENSORS: tuple[SimulationSensorEntityDescription, ...] = (
+    # Instantaneous power flows.
+    _power("pv_power", lambda d: d.flows.pv_w),
+    _power("load_power", lambda d: d.flows.load_w),
+    _power("grid_power", lambda d: d.flows.grid_w),
+    _power("grid_import_power", lambda d: d.flows.grid_import_w),
+    _power("grid_export_power", lambda d: d.flows.grid_export_w),
+    _power("battery_power", lambda d: d.flows.battery_w, exists_fn=_has_battery),
+    _power("ev_power", lambda d: d.flows.ev_w, exists_fn=_has_ev),
+    SimulationSensorEntityDescription(
+        key="battery_soc",
+        translation_key="battery_soc",
+        device_class=SensorDeviceClass.BATTERY,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=1,
+        exists_fn=_has_battery,
+        value_fn=lambda d: round(d.soc_pct, 2) if d.soc_pct is not None else None,
+    ),
+    # Energy since the simulation started.
+    _energy("pv_energy", lambda d: d.totals.pv_wh),
+    _energy("load_energy", lambda d: d.totals.load_wh),
+    _energy("grid_import_energy", lambda d: d.totals.grid_import_wh),
+    _energy("grid_export_energy", lambda d: d.totals.grid_export_wh),
+    _energy("self_consumed_pv_energy", lambda d: d.totals.self_consumed_pv_wh),
+    _energy(
+        "battery_charge_energy",
+        lambda d: d.totals.battery_charge_wh,
+        exists_fn=_has_battery,
+    ),
+    _energy(
+        "battery_discharge_energy",
+        lambda d: d.totals.battery_discharge_wh,
+        exists_fn=_has_battery,
+    ),
+    _energy("battery_losses", lambda d: d.totals.losses_wh, exists_fn=_has_battery),
+    _energy("ev_energy", lambda d: d.totals.ev_wh, exists_fn=_has_ev),
+    # Money.
+    _money("energy_cost", lambda d: d.totals.cost),
+    _money("savings", lambda d: d.totals.savings),
+    SimulationSensorEntityDescription(
+        key="simulation_status",
+        translation_key="simulation_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=[status.value for status in SimulationStatus],
+        value_fn=lambda d: d.status.value,
+    ),
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: SzychEmsConfigEntry,
@@ -73,16 +199,46 @@ async def async_setup_entry(
 ) -> None:
     """Create the sensors for a config entry."""
     coordinator = entry.runtime_data
-    async_add_entities(
+    entities: list[SensorEntity] = [
         SzychEmsSensor(coordinator, description) for description in DIAGNOSTIC_SENSORS
-    )
+    ]
+    config = coordinator.simulation_config
+    if config is not None:
+        entities.extend(
+            SzychEmsSimulationSensor(coordinator, description)
+            for description in SIMULATION_SENSORS
+            if description.exists_fn(config)
+        )
+    async_add_entities(entities)
 
 
 class SzychEmsSensor(SzychEmsEntity, SensorEntity):
-    """A sensor reading one value from the coordinator data."""
+    """A diagnostic sensor of the EMS."""
 
     entity_description: SzychEmsSensorEntityDescription
 
     @property
     def native_value(self) -> StateType | datetime:
         return self.entity_description.value_fn(self.coordinator.data)
+
+
+class SzychEmsSimulationSensor(SzychEmsSimulatedEntity, SensorEntity):
+    """A sensor of the simulated installation."""
+
+    entity_description: SimulationSensorEntityDescription
+
+    def __init__(
+        self,
+        coordinator: EmsCoordinator,
+        description: SimulationSensorEntityDescription,
+    ) -> None:
+        super().__init__(coordinator, description)
+        if description.monetary:
+            self._attr_native_unit_of_measurement = coordinator.currency
+
+    @property
+    def native_value(self) -> StateType:
+        simulation = self.coordinator.data.simulation
+        if simulation is None:
+            return None
+        return self.entity_description.value_fn(simulation)

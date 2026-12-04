@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -21,3 +23,7 @@ async def test_diagnostics(
     assert result["data"]["operating_mode"] == "monitoring"
     assert result["data"]["source_mode"] == "simulation"
     assert result["data"]["update_count"] == 1
+    assert result["simulation"]["status"] == "running"
+    assert "pv_w" in result["simulation"]["flows"]
+    # The download must be plain JSON.
+    json.dumps(result)

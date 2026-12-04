@@ -20,6 +20,40 @@ MODEL: Final = "Energy Management System"
 
 CONF_SOURCE_MODE: Final = "source_mode"
 
+# Simulation parameters (config entry options), in user-friendly units.
+CONF_PV_PEAK_KW: Final = "pv_peak_kw"
+CONF_BASE_LOAD_KW: Final = "base_load_kw"
+CONF_BATTERY_CAPACITY_KWH: Final = "battery_capacity_kwh"
+CONF_BATTERY_INITIAL_SOC: Final = "battery_initial_soc"
+CONF_BATTERY_MIN_SOC: Final = "battery_min_soc"
+CONF_BATTERY_MAX_SOC: Final = "battery_max_soc"
+CONF_BATTERY_MAX_CHARGE_KW: Final = "battery_max_charge_kw"
+CONF_BATTERY_MAX_DISCHARGE_KW: Final = "battery_max_discharge_kw"
+CONF_BATTERY_EFFICIENCY: Final = "battery_efficiency"
+CONF_GRID_MAX_IMPORT_KW: Final = "grid_max_import_kw"
+CONF_GRID_MAX_EXPORT_KW: Final = "grid_max_export_kw"
+CONF_EV_CHARGER_KW: Final = "ev_charger_kw"
+CONF_IMPORT_PRICE: Final = "import_price"
+CONF_EXPORT_PRICE: Final = "export_price"
+
+# A capacity or charger power of 0 means "not installed".
+# Grid limits are optional; a missing key means "no limit".
+SIMULATION_DEFAULTS: Final[dict[str, float]] = {
+    CONF_PV_PEAK_KW: 6.0,
+    CONF_BASE_LOAD_KW: 0.5,
+    CONF_BATTERY_CAPACITY_KWH: 10.0,
+    CONF_BATTERY_INITIAL_SOC: 50.0,
+    CONF_BATTERY_MIN_SOC: 10.0,
+    CONF_BATTERY_MAX_SOC: 95.0,
+    CONF_BATTERY_MAX_CHARGE_KW: 5.0,
+    CONF_BATTERY_MAX_DISCHARGE_KW: 5.0,
+    CONF_BATTERY_EFFICIENCY: 95.0,
+    CONF_GRID_MAX_IMPORT_KW: 11.0,
+    CONF_EV_CHARGER_KW: 7.4,
+    CONF_IMPORT_PRICE: 0.95,
+    CONF_EXPORT_PRICE: 0.30,
+}
+
 
 class SourceMode(StrEnum):
     """Where the EMS takes its input data from."""

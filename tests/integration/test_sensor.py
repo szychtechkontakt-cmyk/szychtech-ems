@@ -37,7 +37,7 @@ async def test_sensor_states(
     assert dt_util.parse_datetime(last_update.state) is not None
 
 
-async def test_sensors_are_diagnostic_with_unique_ids(
+async def test_diagnostic_sensors_have_unique_ids(
     hass: HomeAssistant,
     entity_registry: er.EntityRegistry,
     init_integration: MockConfigEntry,
@@ -45,10 +45,11 @@ async def test_sensors_are_diagnostic_with_unique_ids(
     entries = er.async_entries_for_config_entry(
         entity_registry, init_integration.entry_id
     )
-    assert len(entries) == 4
-    for entry in entries:
-        assert entry.entity_category is EntityCategory.DIAGNOSTIC
-        assert entry.unique_id.startswith(f"{init_integration.entry_id}_")
+    diagnostic = [e for e in entries if e.entity_category is EntityCategory.DIAGNOSTIC]
+    assert len(diagnostic) == 4
+    unique_ids = [e.unique_id for e in entries]
+    assert len(unique_ids) == len(set(unique_ids))
+    assert all(uid.startswith(f"{init_integration.entry_id}_") for uid in unique_ids)
 
 
 async def test_device_is_registered(
@@ -59,9 +60,9 @@ async def test_device_is_registered(
     devices = dr.async_entries_for_config_entry(
         device_registry, init_integration.entry_id
     )
-    assert len(devices) == 1
-    device = devices[0]
-    assert (DOMAIN, init_integration.entry_id) in device.identifiers
+    main = [d for d in devices if (DOMAIN, init_integration.entry_id) in d.identifiers]
+    assert len(main) == 1
+    device = main[0]
     assert device.name == "Dom"
     assert device.manufacturer == MANUFACTURER
     assert device.sw_version is not None

@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from const import EmsStatus, OperatingMode, SourceMode
+from engine.simulator import SimulationStatus
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 INTEGRATION_DIR = REPO_ROOT / "custom_components" / "szychtech_ems"
@@ -69,6 +70,7 @@ def test_translation_has_all_keys(language: str) -> None:
         ("status", EmsStatus),
         ("operating_mode", OperatingMode),
         ("source_mode", SourceMode),
+        ("simulation_status", SimulationStatus),
     ],
 )
 def test_enum_sensor_states_are_translated(

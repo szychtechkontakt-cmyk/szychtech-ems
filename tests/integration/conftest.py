@@ -14,6 +14,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.szychtech_ems.const import (
     CONF_SOURCE_MODE,
     DOMAIN,
+    SIMULATION_DEFAULTS,
     SourceMode,
 )
 
@@ -30,6 +31,7 @@ def mock_config_entry() -> MockConfigEntry:
         domain=DOMAIN,
         title="Dom",
         data={CONF_NAME: "Dom", CONF_SOURCE_MODE: SourceMode.SIMULATION.value},
+        options=dict(SIMULATION_DEFAULTS),
         version=1,
         minor_version=1,
     )

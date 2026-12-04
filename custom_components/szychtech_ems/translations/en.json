@@ -12,13 +12,71 @@
           "name": "Name of this installation, for example Home or Garage.",
           "source_mode": "Simulation works without any hardware. Existing entities use sensors already available in Home Assistant."
         }
+      },
+      "simulation": {
+        "title": "Virtual installation",
+        "description": "All values are simulated and clearly marked as such. A battery capacity or charger power of 0 means the device is not installed. Leave a grid limit empty for no limit.",
+        "data": {
+          "pv_peak_kw": "PV peak power",
+          "base_load_kw": "Base household consumption",
+          "battery_capacity_kwh": "Battery capacity",
+          "battery_initial_soc": "Initial battery charge",
+          "battery_min_soc": "Minimum battery charge",
+          "battery_max_soc": "Maximum battery charge",
+          "battery_max_charge_kw": "Maximum charging power",
+          "battery_max_discharge_kw": "Maximum discharging power",
+          "battery_efficiency": "Charging and discharging efficiency",
+          "grid_max_import_kw": "Grid import limit",
+          "grid_max_export_kw": "Grid export limit",
+          "ev_charger_kw": "EV charger power",
+          "import_price": "Price of energy bought from the grid",
+          "export_price": "Price of energy sold to the grid"
+        },
+        "data_description": {
+          "pv_peak_kw": "Production at solar noon on a clear day.",
+          "base_load_kw": "Consumption at night; morning and evening peaks are added automatically.",
+          "battery_efficiency": "Efficiency of each direction; the round trip is its square.",
+          "grid_max_import_kw": "Connection limit, for example 11 kW for 3 x 16 A.",
+          "ev_charger_kw": "The car charges between 18:00 and 22:00."
+        }
       }
     },
     "error": {
-      "invalid_name": "The name must not be empty."
+      "invalid_name": "The name must not be empty.",
+      "invalid_simulation": "These values do not form a valid installation. Check that the minimum battery charge is lower than the maximum."
     },
     "abort": {
       "already_configured": "An installation with this name is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Virtual installation",
+        "description": "Changing the values restarts the simulation.",
+        "data": {
+          "pv_peak_kw": "PV peak power",
+          "base_load_kw": "Base household consumption",
+          "battery_capacity_kwh": "Battery capacity",
+          "battery_initial_soc": "Initial battery charge",
+          "battery_min_soc": "Minimum battery charge",
+          "battery_max_soc": "Maximum battery charge",
+          "battery_max_charge_kw": "Maximum charging power",
+          "battery_max_discharge_kw": "Maximum discharging power",
+          "battery_efficiency": "Charging and discharging efficiency",
+          "grid_max_import_kw": "Grid import limit",
+          "grid_max_export_kw": "Grid export limit",
+          "ev_charger_kw": "EV charger power",
+          "import_price": "Price of energy bought from the grid",
+          "export_price": "Price of energy sold to the grid"
+        }
+      }
+    },
+    "error": {
+      "invalid_simulation": "These values do not form a valid installation. Check that the minimum battery charge is lower than the maximum."
+    },
+    "abort": {
+      "no_options": "This installation has no options to change yet."
     }
   },
   "selector": {
@@ -27,6 +85,11 @@
         "simulation": "Simulation (no hardware needed)",
         "ha_entities": "Existing Home Assistant entities"
       }
+    }
+  },
+  "device": {
+    "simulator": {
+      "name": "{name} simulation"
     }
   },
   "entity": {
@@ -57,6 +120,70 @@
       },
       "last_update": {
         "name": "Last update"
+      },
+      "pv_power": {
+        "name": "PV power"
+      },
+      "load_power": {
+        "name": "House consumption"
+      },
+      "grid_power": {
+        "name": "Grid power"
+      },
+      "grid_import_power": {
+        "name": "Grid import"
+      },
+      "grid_export_power": {
+        "name": "Grid export"
+      },
+      "battery_power": {
+        "name": "Battery power"
+      },
+      "ev_power": {
+        "name": "EV charging power"
+      },
+      "battery_soc": {
+        "name": "Battery charge"
+      },
+      "pv_energy": {
+        "name": "PV energy"
+      },
+      "load_energy": {
+        "name": "House energy"
+      },
+      "grid_import_energy": {
+        "name": "Energy bought from the grid"
+      },
+      "grid_export_energy": {
+        "name": "Energy sold to the grid"
+      },
+      "self_consumed_pv_energy": {
+        "name": "PV energy used on site"
+      },
+      "battery_charge_energy": {
+        "name": "Battery charging energy"
+      },
+      "battery_discharge_energy": {
+        "name": "Battery discharging energy"
+      },
+      "battery_losses": {
+        "name": "Battery losses"
+      },
+      "ev_energy": {
+        "name": "EV charging energy"
+      },
+      "energy_cost": {
+        "name": "Energy cost"
+      },
+      "savings": {
+        "name": "Savings"
+      },
+      "simulation_status": {
+        "name": "Simulation status",
+        "state": {
+          "running": "Running",
+          "grid_limit_exceeded": "Grid limit exceeded"
+        }
       }
     }
   }
