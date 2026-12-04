@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
 # Prepare a Home Assistant development environment (Linux, Codespaces, WSL).
 # Installs uv, a Python matching current Home Assistant and Home Assistant
-# itself into .venv-ha. Safe to run again.
+# itself into .venv-ha. Safe to run again. Log: /tmp/ha-setup.log
 set -euo pipefail
 cd "$(dirname "$0")/.."
+exec > >(tee -a /tmp/ha-setup.log) 2>&1
 
+export PATH="$HOME/.local/bin:$PATH"
 if ! command -v uv >/dev/null 2>&1; then
     curl -LsSf https://astral.sh/uv/install.sh | sh
-    export PATH="$HOME/.local/bin:$PATH"
 fi
 
-uv venv --python 3.14 --allow-existing .venv-ha
-uv pip install --python .venv-ha homeassistant
+if [ ! -x .venv-ha/bin/python ]; then
+    uv venv --python 3.14 .venv-ha
+fi
+uv pip install --python .venv-ha/bin/python homeassistant
+
+echo "Setup finished: $(.venv-ha/bin/hass --version)"

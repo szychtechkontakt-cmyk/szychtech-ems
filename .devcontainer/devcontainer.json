@@ -1,8 +1,13 @@
 {
   "name": "SzychTech EMS - Home Assistant dev",
   "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/sshd:1": {
+      "version": "latest"
+    }
+  },
   "postCreateCommand": "bash scripts/setup",
-  "postStartCommand": "nohup bash scripts/develop > /tmp/home-assistant.log 2>&1 &",
+  "postStartCommand": "bash scripts/start-background",
   "forwardPorts": [8123],
   "portsAttributes": {
     "8123": {
