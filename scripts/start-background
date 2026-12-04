@@ -1,14 +1,24 @@
 #!/usr/bin/env bash
 # Start Home Assistant (scripts/develop) fully detached from the calling
 # shell, so it survives the end of the dev container lifecycle command.
-# Log: /tmp/home-assistant.log
+# Log: /tmp/home-assistant.log, PID: /tmp/home-assistant.pid
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if pgrep -f "hass --config" >/dev/null 2>&1; then
-    echo "Home Assistant is already running."
+PID_FILE=/tmp/home-assistant.pid
+
+# A PID file instead of pgrep: pgrep -f also matches any shell whose command
+# line merely mentions the pattern, which gave false "already running".
+if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
+    echo "Home Assistant is already running (PID $(cat "$PID_FILE"))."
     exit 0
 fi
 
+if [ ! -x .venv-ha/bin/hass ]; then
+    echo "Home Assistant is not installed yet, run scripts/setup first." >&2
+    exit 1
+fi
+
 setsid nohup bash scripts/develop >/tmp/home-assistant.log 2>&1 </dev/null &
-echo "Home Assistant starting, log: /tmp/home-assistant.log"
+echo $! >"$PID_FILE"
+echo "Home Assistant starting (PID $!), log: /tmp/home-assistant.log"
