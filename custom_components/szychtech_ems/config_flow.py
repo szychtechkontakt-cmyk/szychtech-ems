@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-import voluptuous as vol
+import probatio
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_NAME
 from homeassistant.helpers.selector import (
@@ -16,10 +16,10 @@ from homeassistant.helpers.selector import (
 
 from .const import CONF_SOURCE_MODE, DEFAULT_NAME, DOMAIN, SourceMode
 
-STEP_USER_SCHEMA = vol.Schema(
+STEP_USER_SCHEMA = probatio.Schema(
     {
-        vol.Required(CONF_NAME): TextSelector(),
-        vol.Required(CONF_SOURCE_MODE): SelectSelector(
+        probatio.Required(CONF_NAME): TextSelector(),
+        probatio.Required(CONF_SOURCE_MODE): SelectSelector(
             SelectSelectorConfig(
                 options=[mode.value for mode in SourceMode],
                 translation_key=CONF_SOURCE_MODE,

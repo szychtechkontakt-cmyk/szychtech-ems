@@ -72,5 +72,9 @@ Adaptery źródeł (encje HA, symulator, później Modbus/MQTT)
 
 - `ignore: brands` w walidacji HACS (`.github/workflows/validate.yml`) - do
   usunięcia po opublikowaniu grafik marki.
-- `homeassistant` w `hacs.json` (minimalna wersja HA) - do weryfikacji
-  w etapie 2, po wyborze używanych API.
+
+## Minimalna wersja Home Assistant
+
+**2026.9.0.** Od tej wersji HA używa biblioteki `probatio` zamiast
+`voluptuous` (nowy kod nie może importować `voluptuous`). Integracja
+korzysta z `probatio`, więc starsze wersje HA nie są obsługiwane.

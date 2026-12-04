@@ -110,6 +110,20 @@ def test_licence_is_apache_2() -> None:
     assert "Version 2.0" in licence
 
 
+def test_integration_does_not_use_voluptuous() -> None:
+    """Home Assistant 2026.9+ replaced voluptuous with probatio."""
+    offenders = [
+        path.relative_to(REPO_ROOT).as_posix()
+        for path in INTEGRATION_DIR.rglob("*.py")
+        if re.search(
+            r"^\s*(import|from)\s+voluptuous\b",
+            path.read_text(encoding="utf-8"),
+            re.MULTILINE,
+        )
+    ]
+    assert offenders == []
+
+
 def test_no_long_dashes_in_text_files() -> None:
     """Project style: only the plain hyphen-minus is used in text."""
     offenders = [
