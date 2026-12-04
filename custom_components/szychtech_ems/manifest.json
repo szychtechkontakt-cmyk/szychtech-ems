@@ -1,6 +1,11 @@
 {
   "domain": "szychtech_ems",
   "name": "SzychTech EMS",
+  "categories": [
+    "energy.solar_batteries",
+    "energy.ev_charging",
+    "energy.meters_monitoring"
+  ],
   "codeowners": ["@szychtechkontakt-cmyk"],
   "config_flow": false,
   "dependencies": [],

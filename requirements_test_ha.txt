@@ -1,4 +1,6 @@
 # Integration tests with a real Home Assistant core (Linux / GitHub Actions).
-# pip resolves the newest version compatible with the active Python.
+# Requires the Python version used by current Home Assistant (3.14 for
+# HA 2026.x). With an older Python pip silently picks an outdated HA, which
+# tests/integration/test_integration_loader.py detects.
 -r requirements_test.txt
 pytest-homeassistant-custom-component

@@ -63,6 +63,14 @@ def test_manifest_required_keys() -> None:
     assert SEMVER.match(manifest["version"])
 
 
+def test_manifest_categories() -> None:
+    """HA allows one to three categories (top-level or dotted subcategory)."""
+    categories = _load_json(INTEGRATION_DIR / "manifest.json")["categories"]
+    assert 1 <= len(categories) <= 3
+    assert len(set(categories)) == len(categories)
+    assert all(re.fullmatch(r"[a-z_]+(\.[a-z_]+)?", c) for c in categories)
+
+
 def test_manifest_domain_matches_directory_and_const() -> None:
     manifest = _load_json(INTEGRATION_DIR / "manifest.json")
     assert manifest["domain"] == INTEGRATION_DIR.name == _const_domain()
