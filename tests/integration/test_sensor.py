@@ -56,10 +56,12 @@ async def test_device_is_registered(
     device_registry: dr.DeviceRegistry,
     init_integration: MockConfigEntry,
 ) -> None:
-    device = device_registry.async_get_device(
-        identifiers={(DOMAIN, init_integration.entry_id)}
+    devices = dr.async_entries_for_config_entry(
+        device_registry, init_integration.entry_id
     )
-    assert device is not None
+    assert len(devices) == 1
+    device = devices[0]
+    assert (DOMAIN, init_integration.entry_id) in device.identifiers
     assert device.name == "Dom"
     assert device.manufacturer == MANUFACTURER
     assert device.sw_version is not None
