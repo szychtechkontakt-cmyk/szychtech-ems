@@ -1,0 +1,4 @@
+# Integration tests with a real Home Assistant core (Linux / GitHub Actions).
+# pip resolves the newest version compatible with the active Python.
+-r requirements_test.txt
+pytest-homeassistant-custom-component

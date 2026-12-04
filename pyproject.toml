@@ -1,0 +1,50 @@
+# Tooling configuration only. The integration itself is distributed through
+# HACS as custom_components/szychtech_ems, not as a pip package.
+
+[project]
+name = "szychtech-ems"
+version = "0.1.0"
+description = "Universal energy management system (EMS) for Home Assistant"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.13"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = [
+    "E",     # pycodestyle errors
+    "W",     # pycodestyle warnings
+    "F",     # pyflakes
+    "I",     # isort
+    "UP",    # pyupgrade
+    "B",     # flake8-bugbear
+    "SIM",   # flake8-simplify
+    "C4",    # flake8-comprehensions
+    "N",     # pep8-naming
+    "PT",    # flake8-pytest-style
+    "ASYNC", # flake8-async (no blocking calls in the event loop)
+    "DTZ",   # flake8-datetimez (no naive datetimes)
+    "RUF",   # ruff-specific rules
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["custom_components", "engine"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_unreachable = true
+# The engine is type-checked as the top-level package ``engine``
+# (``mypy -p engine``), the same way the unit tests import it.
+mypy_path = "custom_components/szychtech_ems"
+
+[tool.pytest.ini_options]
+# Default run: engine and repository tests, no Home Assistant needed.
+# Integration tests (tests/integration) run in GitHub Actions on Linux.
+testpaths = ["tests/unit"]
+pythonpath = [".", "custom_components/szychtech_ems"]
+addopts = "-ra --strict-markers --strict-config"

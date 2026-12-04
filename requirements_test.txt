@@ -1,0 +1,5 @@
+# Local development: engine tests and quality tools (no Home Assistant).
+pytest>=8.3
+hypothesis>=6.100
+ruff>=0.8
+mypy>=1.13

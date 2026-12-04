@@ -1,0 +1,13 @@
+{
+  "domain": "szychtech_ems",
+  "name": "SzychTech EMS",
+  "codeowners": ["@TODO_GITHUB_LOGIN"],
+  "config_flow": false,
+  "dependencies": [],
+  "documentation": "https://github.com/TODO_GITHUB_LOGIN/szychtech-ems",
+  "integration_type": "hub",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/TODO_GITHUB_LOGIN/szychtech-ems/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
