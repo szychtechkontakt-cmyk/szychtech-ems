@@ -45,6 +45,23 @@ Adaptery źródeł (encje HA, symulator, później Modbus/MQTT)
   -> encje Home Assistant
 ```
 
+## Model danych i jednostki (etap 3)
+
+Jednostki wewnętrzne: moc w W, energia w Wh, SOC w %, cena w walucie za
+kWh. Jednostki z Home Assistant są rozpoznawane dokładnie, z rozróżnieniem
+wielkości liter ("mW" to miliwat, "MW" to megawat). Nieznana jednostka jest
+błędem, nigdy wartością domyślną.
+
+Konwencje znaków: `GRID_POWER` dodatni to pobór z sieci, ujemny to eksport.
+`BATTERY_POWER` dodatni to ładowanie, ujemny to rozładowanie. Produkcja PV,
+zużycie domu i moc ładowarki EV nigdy nie są ujemne. Bilans chwilowy bez
+strat: `pv + grid == load + ev + battery`.
+
+Każdy odczyt w `EnergySnapshot` ma źródło, znacznik czasu i flagę symulacji.
+Silnik korzysta z wartości tylko przez `fresh_value`, które zwraca `None`
+dla odczytu brakującego lub zbyt starego. Na takiej podstawie nie powstanie
+żadna komenda.
+
 ## Testy
 
 - `tests/unit` - silnik i pliki repozytorium, bez Home Assistant, działają
@@ -59,8 +76,8 @@ Adaptery źródeł (encje HA, symulator, później Modbus/MQTT)
 | Etap | Zakres | Status |
 |---|---|---|
 | 1 | Szkielet repozytorium, manifest, hacs.json, CI, pusty silnik | zakończony |
-| 2 | Setup, unload, config flow, koordynator, sensory diagnostyczne | - |
-| 3 | `engine/models` i `engine/units` (EnergySnapshot) | - |
+| 2 | Setup, unload, config flow, koordynator, sensory diagnostyczne | zakończony |
+| 3 | `engine/models` i `engine/units` (EnergySnapshot) | zakończony |
 | 4 | Symulator i sensory symulacji | - |
 | 5 | Strategie, optymalizator, SafetyValidator | - |
 | 6 | Adapter encji HA, options flow, reconfigure | - |

@@ -4,8 +4,9 @@ Universal, open-source energy management system (EMS) for Home Assistant:
 monitoring, analysis and optimisation of energy flows for PV installations,
 home batteries, households and EV charging.
 
-> **Status: stage 2 of 9 - basic integration.** UI setup and diagnostic
-> sensors only; no energy data or recommendations yet. Do not install it on
+> **Status: stage 3 of 9 - engine data model.** UI setup and diagnostic
+> sensors; the engine has its data model and unit handling, but no
+> simulation or recommendations yet. Do not install it on
 > a production Home Assistant instance.
 
 ## Design principles
