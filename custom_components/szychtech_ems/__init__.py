@@ -14,7 +14,7 @@ from homeassistant.loader import async_get_integration
 from .const import DOMAIN
 from .coordinator import EmsCoordinator, SzychEmsConfigEntry
 
-PLATFORMS: list[Platform] = [Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.NUMBER, Platform.SELECT, Platform.SENSOR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: SzychEmsConfigEntry) -> bool:

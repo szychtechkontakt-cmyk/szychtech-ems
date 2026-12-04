@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -24,6 +25,9 @@ from homeassistant.helpers.typing import StateType
 
 from .const import EmsStatus, OperatingMode, SourceMode
 from .coordinator import EmsCoordinator, EmsData, SimulationData, SzychEmsConfigEntry
+from .engine.optimizer import ActionKind
+from .engine.reasons import ReasonCode
+from .engine.safety import CheckedAction, SafetyReport, Verdict
 from .engine.simulator import SimulationConfig, SimulationStatus
 from .entity import SzychEmsEntity, SzychEmsSimulatedEntity
 
@@ -192,6 +196,33 @@ SIMULATION_SENSORS: tuple[SimulationSensorEntityDescription, ...] = (
 )
 
 
+NO_COMMAND = "no_command"
+
+RECOMMENDATION_DESCRIPTION = SensorEntityDescription(
+    key="recommendation",
+    translation_key="recommendation",
+    device_class=SensorDeviceClass.ENUM,
+    options=[code.value for code in ReasonCode],
+)
+RECOMMENDED_BATTERY_POWER_DESCRIPTION = SensorEntityDescription(
+    key="recommended_battery_power",
+    translation_key="recommended_battery_power",
+    device_class=SensorDeviceClass.POWER,
+    state_class=SensorStateClass.MEASUREMENT,
+    native_unit_of_measurement=UnitOfPower.WATT,
+    suggested_display_precision=0,
+)
+SAFETY_DESCRIPTION = SensorEntityDescription(
+    key="safety_check",
+    translation_key="safety_check",
+    device_class=SensorDeviceClass.ENUM,
+    options=[*(verdict.value for verdict in Verdict), NO_COMMAND],
+)
+
+# Worst verdict wins when several commands were checked.
+_VERDICT_ORDER = (Verdict.REJECTED, Verdict.CLAMPED, Verdict.APPROVED)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: SzychEmsConfigEntry,
@@ -202,6 +233,15 @@ async def async_setup_entry(
     entities: list[SensorEntity] = [
         SzychEmsSensor(coordinator, description) for description in DIAGNOSTIC_SENSORS
     ]
+    entities.extend(
+        [
+            RecommendationSensor(coordinator, RECOMMENDATION_DESCRIPTION),
+            RecommendedBatteryPowerSensor(
+                coordinator, RECOMMENDED_BATTERY_POWER_DESCRIPTION
+            ),
+            SafetyCheckSensor(coordinator, SAFETY_DESCRIPTION),
+        ]
+    )
     config = coordinator.simulation_config
     if config is not None:
         entities.extend(
@@ -242,3 +282,98 @@ class SzychEmsSimulationSensor(SzychEmsSimulatedEntity, SensorEntity):
         if simulation is None:
             return None
         return self.entity_description.value_fn(simulation)
+
+
+class _PlanSensor(SzychEmsEntity, SensorEntity):
+    """Base for sensors describing the current plan (recommendations only)."""
+
+    @property
+    def _language(self) -> str:
+        return self.hass.config.language if self.hass else "en"
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.data.plan is not None
+
+
+class RecommendationSensor(_PlanSensor):
+    """Main recommendation of the optimiser, with its explanation."""
+
+    @property
+    def native_value(self) -> str | None:
+        plan = self.coordinator.data.plan
+        if plan is None or plan.primary is None:
+            return None
+        return plan.primary.reason.value
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        data = self.coordinator.data
+        plan = data.plan
+        if plan is None:
+            return {}
+        language = self._language
+        return {
+            "explanation": plan.primary.explain(language) if plan.primary else None,
+            "all_recommendations": [r.explain(language) for r in plan.recommendations],
+            "strategy": plan.strategy.value,
+            "data_ok": plan.data_ok,
+            "battery_setpoint_w": plan.battery_setpoint_w,
+            "ev_limit_w": plan.ev_limit_w,
+            "based_on_simulation": data.simulation is not None,
+            "executed": False,
+        }
+
+
+def _battery_action(report: SafetyReport | None) -> CheckedAction | None:
+    if report is None:
+        return None
+    for action in report.actions:
+        if action.recommendation.kind is ActionKind.BATTERY:
+            return action
+    return None
+
+
+class RecommendedBatteryPowerSensor(_PlanSensor):
+    """Battery power the EMS would use after the safety check (+ charge)."""
+
+    @property
+    def native_value(self) -> float | None:
+        action = _battery_action(self.coordinator.data.safety)
+        if action is None or action.approved_power_w is None:
+            return None
+        return round(action.approved_power_w, 1)
+
+
+class SafetyCheckSensor(_PlanSensor):
+    """Result of the independent safety check of the current plan."""
+
+    @property
+    def native_value(self) -> str | None:
+        report = self.coordinator.data.safety
+        if report is None:
+            return None
+        verdicts = {action.verdict for action in report.actions}
+        for verdict in _VERDICT_ORDER:
+            if verdict in verdicts:
+                return verdict.value
+        return NO_COMMAND
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        report = self.coordinator.data.safety
+        if report is None:
+            return {}
+        language = self._language
+        return {
+            "checks": [
+                {
+                    "command": action.recommendation.kind.value,
+                    "requested_w": action.recommendation.power_w,
+                    "approved_w": action.approved_power_w,
+                    "verdict": action.verdict.value,
+                    "explanation": action.explain(language),
+                }
+                for action in report.actions
+            ]
+        }

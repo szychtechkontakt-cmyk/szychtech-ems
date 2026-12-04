@@ -20,6 +20,11 @@ MODEL: Final = "Energy Management System"
 
 CONF_SOURCE_MODE: Final = "source_mode"
 
+# Optimiser preferences, adjustable live through number entities.
+DEFAULT_RESERVE_SOC: Final = 30.0
+DEFAULT_CHEAP_PRICE: Final = 0.60
+DEFAULT_EXPENSIVE_PRICE: Final = 1.20
+
 # Simulation parameters (config entry options), in user-friendly units.
 CONF_PV_PEAK_KW: Final = "pv_peak_kw"
 CONF_BASE_LOAD_KW: Final = "base_load_kw"

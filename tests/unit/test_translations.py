@@ -15,6 +15,9 @@ from typing import Any
 import pytest
 
 from const import EmsStatus, OperatingMode, SourceMode
+from engine.optimizer import Strategy
+from engine.reasons import ReasonCode
+from engine.safety import Verdict
 from engine.simulator import SimulationStatus
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -78,6 +81,21 @@ def test_enum_sensor_states_are_translated(
 ) -> None:
     states = _load(STRINGS)["entity"]["sensor"][translation_key]["state"]
     assert set(states) == {member.value for member in enum}
+
+
+def test_recommendation_states_cover_all_reason_codes() -> None:
+    states = _load(STRINGS)["entity"]["sensor"]["recommendation"]["state"]
+    assert set(states) == {code.value for code in ReasonCode}
+
+
+def test_strategy_select_states_are_translated() -> None:
+    states = _load(STRINGS)["entity"]["select"]["strategy"]["state"]
+    assert set(states) == {strategy.value for strategy in Strategy}
+
+
+def test_safety_check_states_are_translated() -> None:
+    states = _load(STRINGS)["entity"]["sensor"]["safety_check"]["state"]
+    assert set(states) == {v.value for v in Verdict} | {"no_command"}
 
 
 def test_source_mode_selector_options_are_translated() -> None:

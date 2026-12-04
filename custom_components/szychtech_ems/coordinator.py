@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -13,13 +15,18 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_SOURCE_MODE,
+    DEFAULT_CHEAP_PRICE,
+    DEFAULT_EXPENSIVE_PRICE,
+    DEFAULT_RESERVE_SOC,
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
     EmsStatus,
     OperatingMode,
     SourceMode,
 )
-from .engine.models import EnergySnapshot
+from .engine.models import BatterySpec, EnergySnapshot, GridLimits
+from .engine.optimizer import Optimizer, Plan, Preferences
+from .engine.safety import SafetyReport, SafetyValidator
 from .engine.simulator import (
     EnergyTotals,
     PowerFlows,
@@ -56,14 +63,18 @@ class EmsData:
     last_update: datetime
     update_count: int
     simulation: SimulationData | None = None
+    snapshot: EnergySnapshot | None = None
+    plan: Plan | None = None
+    safety: SafetyReport | None = None
 
 
 class EmsCoordinator(DataUpdateCoordinator[EmsData]):
-    """Periodically refreshes the EMS state.
+    """Periodically refreshes the EMS state and recomputes the plan.
 
     In simulation mode it advances the virtual installation to "now"; the
     engine integrates the elapsed time in sub-steps, so the result does not
-    depend on how often Home Assistant polls.
+    depend on how often Home Assistant polls. Every update produces a plan
+    and its safety report. Nothing is executed: the EMS only monitors.
     """
 
     config_entry: SzychEmsConfigEntry
@@ -84,6 +95,11 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
         self.integration_version = integration_version
         self.source_mode = SourceMode(config_entry.data[CONF_SOURCE_MODE])
         self.currency = hass.config.currency
+        self.preferences = Preferences(
+            reserve_soc_pct=DEFAULT_RESERVE_SOC,
+            cheap_price=DEFAULT_CHEAP_PRICE,
+            expensive_price=DEFAULT_EXPENSIVE_PRICE,
+        )
         self._update_count = 0
         self.simulator: Simulator | None = None
         if self.source_mode is SourceMode.SIMULATION:
@@ -96,27 +112,63 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
     def simulation_config(self) -> SimulationConfig | None:
         return self.simulator.config if self.simulator else None
 
+    @property
+    def battery(self) -> BatterySpec | None:
+        config = self.simulation_config
+        return config.battery if config else None
+
+    @property
+    def grid(self) -> GridLimits:
+        config = self.simulation_config
+        return config.grid if config else GridLimits()
+
+    def update_preferences(self, **changes: Any) -> None:
+        """Change optimiser preferences; raises InvalidDataError if invalid."""
+        self.preferences = dataclasses.replace(self.preferences, **changes)
+
+    def _plan(self, snapshot: EnergySnapshot) -> tuple[Plan, SafetyReport]:
+        optimizer = Optimizer(
+            battery=self.battery, grid=self.grid, preferences=self.preferences
+        )
+        plan = optimizer.plan(snapshot)
+        validator = SafetyValidator(
+            battery=self.battery,
+            grid=self.grid,
+            max_data_age=self.preferences.max_data_age,
+        )
+        return plan, validator.validate(plan, snapshot)
+
     async def _async_update_data(self) -> EmsData:
         self._update_count += 1
         now = dt_util.now()
         simulation = None
+        snapshot = None
         if self.simulator is not None:
             self.simulator.advance(now)
+            snapshot = self.simulator.snapshot()
             simulation = SimulationData(
                 flows=self.simulator.flows,
                 totals=self.simulator.totals,
                 soc_pct=self.simulator.soc_pct,
                 status=self.simulator.status,
-                snapshot=self.simulator.snapshot(),
+                snapshot=snapshot,
                 currency=self.currency,
             )
+
+        plan = safety = None
+        if snapshot is not None:
+            plan, safety = self._plan(snapshot)
+
         return EmsData(
             status=EmsStatus.OK,
             # Safety: until the control architecture exists the EMS can only
-            # ever monitor.
+            # ever monitor; plans are recommendations, never commands.
             operating_mode=OperatingMode.MONITORING,
             source_mode=self.source_mode,
             last_update=dt_util.utcnow(),
             update_count=self._update_count,
             simulation=simulation,
+            snapshot=snapshot,
+            plan=plan,
+            safety=safety,
         )

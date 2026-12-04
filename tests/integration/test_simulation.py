@@ -90,6 +90,19 @@ async def test_energy_accumulates_over_time(
     pv_kwh = _value(hass, f"{PREFIX}pv_energy")
     assert 4.5 < pv_kwh < 6.5  # about one hour near the 6 kW peak
     assert _value(hass, f"{PREFIX}battery_charge") > 50
+    # At noon the battery stores PV instead of selling it, so the "savings"
+    # of this hour alone are negative; they pay off in the evening.
+    assert _value(hass, f"{PREFIX}pv_energy_used_on_site") > 0
+
+
+async def test_battery_saves_money_over_a_day(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    await _setup(hass, freezer, "2026-06-21 00:00:00+00:00")
+    for _ in range(24):
+        freezer.tick(timedelta(hours=1))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
     assert _value(hass, f"{PREFIX}savings") > 0
 
 

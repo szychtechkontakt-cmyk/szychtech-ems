@@ -92,8 +92,70 @@
       "name": "{name} simulation"
     }
   },
+  "exceptions": {
+    "invalid_preference": {
+      "message": "Invalid setting: {error}"
+    }
+  },
   "entity": {
+    "select": {
+      "strategy": {
+        "name": "Strategy",
+        "state": {
+          "self_consumption": "Maximum self-consumption",
+          "cost": "Cost minimisation",
+          "ev_priority": "EV charging priority",
+          "reserve": "Battery reserve protection",
+          "balanced": "Balanced"
+        }
+      }
+    },
+    "number": {
+      "reserve_soc": {
+        "name": "Battery reserve"
+      },
+      "cheap_price": {
+        "name": "Cheap energy price"
+      },
+      "expensive_price": {
+        "name": "Expensive energy price"
+      }
+    },
     "sensor": {
+      "recommendation": {
+        "name": "Recommendation",
+        "state": {
+          "charge_from_pv_surplus": "Charge from PV surplus",
+          "discharge_to_cover_load": "Discharge to cover consumption",
+          "battery_idle_balanced": "Battery idle",
+          "charge_from_grid_cheap": "Charge from grid (cheap energy)",
+          "discharge_expensive": "Discharge (expensive energy)",
+          "hold_for_expensive_hours": "Keep energy for expensive hours",
+          "hold_reserve": "Keep reserve",
+          "pv_surplus_to_ev": "PV surplus to EV",
+          "limit_ev_grid": "Limit EV charging",
+          "export_pv_surplus": "Export PV surplus",
+          "insufficient_data": "Insufficient data",
+          "approved": "Approved",
+          "clamped_to_power_limit": "Reduced (power limit)",
+          "clamped_to_grid_limit": "Reduced (grid limit)",
+          "rejected_soc_limit": "Rejected (battery charge limit)",
+          "rejected_stale_data": "Rejected (stale data)",
+          "rejected_no_battery": "Rejected (no battery)"
+        }
+      },
+      "recommended_battery_power": {
+        "name": "Recommended battery power"
+      },
+      "safety_check": {
+        "name": "Safety check",
+        "state": {
+          "approved": "Approved",
+          "clamped": "Reduced",
+          "rejected": "Rejected",
+          "no_command": "No command"
+        }
+      },
       "status": {
         "name": "Status",
         "state": {

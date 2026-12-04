@@ -92,8 +92,70 @@
       "name": "{name} symulacja"
     }
   },
+  "exceptions": {
+    "invalid_preference": {
+      "message": "Nieprawidłowe ustawienie: {error}"
+    }
+  },
   "entity": {
+    "select": {
+      "strategy": {
+        "name": "Strategia",
+        "state": {
+          "self_consumption": "Maksymalna autokonsumpcja",
+          "cost": "Minimalizacja kosztów",
+          "ev_priority": "Priorytet ładowania EV",
+          "reserve": "Ochrona rezerwy baterii",
+          "balanced": "Tryb zrównoważony"
+        }
+      }
+    },
+    "number": {
+      "reserve_soc": {
+        "name": "Rezerwa baterii"
+      },
+      "cheap_price": {
+        "name": "Próg taniej energii"
+      },
+      "expensive_price": {
+        "name": "Próg drogiej energii"
+      }
+    },
     "sensor": {
+      "recommendation": {
+        "name": "Rekomendacja",
+        "state": {
+          "charge_from_pv_surplus": "Ładowanie z nadwyżki PV",
+          "discharge_to_cover_load": "Rozładowanie na potrzeby domu",
+          "battery_idle_balanced": "Bateria w spoczynku",
+          "charge_from_grid_cheap": "Ładowanie z sieci (tania energia)",
+          "discharge_expensive": "Rozładowanie (droga energia)",
+          "hold_for_expensive_hours": "Energia zachowana na droższe godziny",
+          "hold_reserve": "Utrzymanie rezerwy",
+          "pv_surplus_to_ev": "Nadwyżka PV do EV",
+          "limit_ev_grid": "Ograniczenie ładowania EV",
+          "export_pv_surplus": "Oddawanie nadwyżki PV",
+          "insufficient_data": "Za mało danych",
+          "approved": "Zatwierdzone",
+          "clamped_to_power_limit": "Zmniejszone (limit mocy)",
+          "clamped_to_grid_limit": "Zmniejszone (limit przyłącza)",
+          "rejected_soc_limit": "Odrzucone (limit naładowania)",
+          "rejected_stale_data": "Odrzucone (nieaktualne dane)",
+          "rejected_no_battery": "Odrzucone (brak baterii)"
+        }
+      },
+      "recommended_battery_power": {
+        "name": "Zalecana moc baterii"
+      },
+      "safety_check": {
+        "name": "Kontrola bezpieczeństwa",
+        "state": {
+          "approved": "Zatwierdzone",
+          "clamped": "Zmniejszone",
+          "rejected": "Odrzucone",
+          "no_command": "Brak komendy"
+        }
+      },
       "status": {
         "name": "Status",
         "state": {
