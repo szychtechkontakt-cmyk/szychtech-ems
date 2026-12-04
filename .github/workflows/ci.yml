@@ -22,8 +22,12 @@ jobs:
       - run: ruff format --check .
       - name: mypy (engine)
         run: mypy -p engine
+        env:
+          MYPYPATH: custom_components/szychtech_ems
       - name: mypy (unit tests)
         run: mypy tests/unit
+        env:
+          MYPYPATH: custom_components/szychtech_ems
 
   unit-tests:
     name: Engine tests (${{ matrix.os }})

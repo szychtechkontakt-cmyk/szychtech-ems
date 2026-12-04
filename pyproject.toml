@@ -38,9 +38,10 @@ known-first-party = ["custom_components", "engine", "const"]
 python_version = "3.13"
 strict = true
 warn_unreachable = true
-# The engine is type-checked as the top-level package ``engine``
-# (``mypy -p engine``), the same way the unit tests import it.
-mypy_path = "custom_components/szychtech_ems"
+# The engine is type-checked as the top-level package ``engine``, the same
+# way the unit tests import it: MYPYPATH=custom_components/szychtech_ems
+# mypy -p engine. Not set globally: integration modules such as select.py
+# would then shadow standard library modules of the same name.
 
 [tool.pytest.ini_options]
 # Default run: engine and repository tests, no Home Assistant needed.

@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
@@ -24,7 +25,8 @@ from .const import (
     OperatingMode,
     SourceMode,
 )
-from .engine.models import BatterySpec, EnergySnapshot, GridLimits
+from .engine.ingest import IngestResult, RawState, build_snapshot
+from .engine.models import BatterySpec, EnergySnapshot, GridLimits, Quantity
 from .engine.optimizer import Optimizer, Plan, Preferences
 from .engine.safety import SafetyReport, SafetyValidator
 from .engine.simulator import (
@@ -33,6 +35,12 @@ from .engine.simulator import (
     SimulationConfig,
     SimulationStatus,
     Simulator,
+)
+from .installation import (
+    battery_from_options,
+    entity_sources,
+    grid_from_options,
+    inverted_quantities,
 )
 from .sim_config import simulation_config_from_options
 
@@ -66,6 +74,8 @@ class EmsData:
     snapshot: EnergySnapshot | None = None
     plan: Plan | None = None
     safety: SafetyReport | None = None
+    # Entities mode: problems per quantity, e.g. {"pv_power": "unavailable"}.
+    data_issues: dict[str, str] = dataclasses.field(default_factory=dict)
 
 
 class EmsCoordinator(DataUpdateCoordinator[EmsData]):
@@ -102,25 +112,43 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
         )
         self._update_count = 0
         self.simulator: Simulator | None = None
+        options = config_entry.options
         if self.source_mode is SourceMode.SIMULATION:
             self.simulator = Simulator(
-                simulation_config_from_options(config_entry.options, self.currency),
+                simulation_config_from_options(options, self.currency),
                 dt_util.now(),
             )
+            self.battery: BatterySpec | None = self.simulator.config.battery
+            self.grid: GridLimits = self.simulator.config.grid
+        else:
+            self.battery = battery_from_options(options)
+            self.grid = grid_from_options(options)
+        self.entity_sources = entity_sources(options)
+        self.inverted = inverted_quantities(options)
 
     @property
     def simulation_config(self) -> SimulationConfig | None:
         return self.simulator.config if self.simulator else None
 
-    @property
-    def battery(self) -> BatterySpec | None:
-        config = self.simulation_config
-        return config.battery if config else None
-
-    @property
-    def grid(self) -> GridLimits:
-        config = self.simulation_config
-        return config.grid if config else GridLimits()
+    def _read_entities(
+        self,
+    ) -> tuple[EnergySnapshot, dict[Quantity, IngestResult]]:
+        """Read the configured entities into a snapshot (entities mode)."""
+        sources: dict[Quantity, RawState | None] = {}
+        for quantity, entity_id in self.entity_sources.items():
+            state = self.hass.states.get(entity_id)
+            if state is None:
+                sources[quantity] = None
+                continue
+            sources[quantity] = RawState(
+                source=entity_id,
+                state=state.state,
+                unit=state.attributes.get(ATTR_UNIT_OF_MEASUREMENT),
+                # last_reported moves on every report, even if the value is
+                # unchanged; last_updated only when the value changes.
+                updated_at=max(state.last_updated, state.last_reported),
+            )
+        return build_snapshot(dt_util.utcnow(), sources, inverted=self.inverted)
 
     def update_preferences(self, **changes: Any) -> None:
         """Change optimiser preferences; raises InvalidDataError if invalid."""
@@ -155,12 +183,23 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
                 currency=self.currency,
             )
 
+        data_issues: dict[str, str] = {}
+        if self.source_mode is SourceMode.HA_ENTITIES and self.entity_sources:
+            snapshot, results = self._read_entities()
+            data_issues = {
+                quantity.value: result.issue.value
+                for quantity, result in results.items()
+                if result.issue is not None
+            }
+            if data_issues:
+                _LOGGER.debug("Data source problems: %s", data_issues)
+
         plan = safety = None
         if snapshot is not None:
             plan, safety = self._plan(snapshot)
 
         return EmsData(
-            status=EmsStatus.OK,
+            status=EmsStatus.DEGRADED if data_issues else EmsStatus.OK,
             # Safety: until the control architecture exists the EMS can only
             # ever monitor; plans are recommendations, never commands.
             operating_mode=OperatingMode.MONITORING,
@@ -171,4 +210,5 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
             snapshot=snapshot,
             plan=plan,
             safety=safety,
+            data_issues=data_issues,
         )

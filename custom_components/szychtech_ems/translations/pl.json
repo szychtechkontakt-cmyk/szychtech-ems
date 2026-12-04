@@ -39,9 +39,47 @@
           "grid_max_import_kw": "Moc przyłączeniowa, na przykład 11 kW dla 3 x 16 A.",
           "ev_charger_kw": "Samochód ładuje się od 18:00 do 22:00."
         }
+      },
+      "entities": {
+        "title": "Źródła danych",
+        "description": "Wybierz istniejące sensory swojej instalacji. Jednostki są przeliczane automatycznie (W, kW). Niedostępne lub nieaktualne sensory nigdy nie prowadzą do komend.",
+        "data": {
+          "pv_power_entity": "Moc produkcji PV",
+          "load_power_entity": "Moc zużycia domu",
+          "grid_power_entity": "Moc sieci",
+          "battery_power_entity": "Moc baterii",
+          "battery_soc_entity": "Stan naładowania baterii",
+          "ev_power_entity": "Moc ładowarki EV",
+          "import_price_entity": "Cena energii kupowanej z sieci",
+          "export_price_entity": "Cena energii oddawanej do sieci",
+          "invert_grid_sign": "Sensor sieci pokazuje oddawanie jako wartość dodatnią",
+          "invert_battery_sign": "Sensor baterii pokazuje rozładowanie jako wartość dodatnią"
+        },
+        "data_description": {
+          "load_power_entity": "Zużycie domu bez ładowarki EV.",
+          "grid_power_entity": "Oczekiwane: dodatnia przy poborze, ujemna przy oddawaniu.",
+          "battery_power_entity": "Oczekiwane: dodatnia przy ładowaniu, ujemna przy rozładowaniu."
+        }
+      },
+      "installation": {
+        "title": "Instalacja",
+        "description": "Parametry baterii i limity przyłącza. Pojemność baterii równa 0 oznacza brak baterii. Puste pole limitu sieci oznacza brak limitu.",
+        "data": {
+          "battery_capacity_kwh": "Pojemność baterii",
+          "battery_min_soc": "Minimalny stan naładowania",
+          "battery_max_soc": "Maksymalny stan naładowania",
+          "battery_max_charge_kw": "Maksymalna moc ładowania",
+          "battery_max_discharge_kw": "Maksymalna moc rozładowania",
+          "battery_efficiency": "Sprawność ładowania i rozładowania",
+          "grid_max_import_kw": "Limit poboru z sieci",
+          "grid_max_export_kw": "Limit oddawania do sieci"
+        }
       }
     },
     "error": {
+      "duplicate_entity": "Ten sam sensor wybrano więcej niż raz.",
+      "invalid_installation": "Te wartości nie tworzą poprawnej instalacji. Sprawdź, czy minimalny stan naładowania jest niższy od maksymalnego.",
+      "battery_capacity_required": "Wybrano sensor naładowania baterii, więc pojemność baterii musi być większa od 0.",
       "invalid_name": "Nazwa nie może być pusta.",
       "invalid_simulation": "Te wartości nie tworzą poprawnej instalacji. Sprawdź, czy minimalny stan naładowania jest niższy od maksymalnego."
     },
@@ -70,13 +108,43 @@
           "import_price": "Cena energii kupowanej z sieci",
           "export_price": "Cena energii oddawanej do sieci"
         }
+      },
+      "entities": {
+        "title": "Źródła danych",
+        "description": "Wybierz istniejące sensory swojej instalacji. Zmiana działa od razu.",
+        "data": {
+          "pv_power_entity": "Moc produkcji PV",
+          "load_power_entity": "Moc zużycia domu",
+          "grid_power_entity": "Moc sieci",
+          "battery_power_entity": "Moc baterii",
+          "battery_soc_entity": "Stan naładowania baterii",
+          "ev_power_entity": "Moc ładowarki EV",
+          "import_price_entity": "Cena energii kupowanej z sieci",
+          "export_price_entity": "Cena energii oddawanej do sieci",
+          "invert_grid_sign": "Sensor sieci pokazuje oddawanie jako wartość dodatnią",
+          "invert_battery_sign": "Sensor baterii pokazuje rozładowanie jako wartość dodatnią"
+        }
+      },
+      "installation": {
+        "title": "Instalacja",
+        "description": "Parametry baterii i limity przyłącza.",
+        "data": {
+          "battery_capacity_kwh": "Pojemność baterii",
+          "battery_min_soc": "Minimalny stan naładowania",
+          "battery_max_soc": "Maksymalny stan naładowania",
+          "battery_max_charge_kw": "Maksymalna moc ładowania",
+          "battery_max_discharge_kw": "Maksymalna moc rozładowania",
+          "battery_efficiency": "Sprawność ładowania i rozładowania",
+          "grid_max_import_kw": "Limit poboru z sieci",
+          "grid_max_export_kw": "Limit oddawania do sieci"
+        }
       }
     },
     "error": {
+      "duplicate_entity": "Ten sam sensor wybrano więcej niż raz.",
+      "invalid_installation": "Te wartości nie tworzą poprawnej instalacji. Sprawdź, czy minimalny stan naładowania jest niższy od maksymalnego.",
+      "battery_capacity_required": "Wybrano sensor naładowania baterii, więc pojemność baterii musi być większa od 0.",
       "invalid_simulation": "Te wartości nie tworzą poprawnej instalacji. Sprawdź, czy minimalny stan naładowania jest niższy od maksymalnego."
-    },
-    "abort": {
-      "no_options": "Ta instalacja nie ma jeszcze opcji do zmiany."
     }
   },
   "selector": {

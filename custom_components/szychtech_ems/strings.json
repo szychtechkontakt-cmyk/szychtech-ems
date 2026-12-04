@@ -39,9 +39,47 @@
           "grid_max_import_kw": "Connection limit, for example 11 kW for 3 x 16 A.",
           "ev_charger_kw": "The car charges between 18:00 and 22:00."
         }
+      },
+      "entities": {
+        "title": "Data sources",
+        "description": "Choose the existing sensors of your installation. Units are converted automatically (W, kW). Unavailable or out-of-date sensors never lead to commands.",
+        "data": {
+          "pv_power_entity": "PV production power",
+          "load_power_entity": "House consumption power",
+          "grid_power_entity": "Grid power",
+          "battery_power_entity": "Battery power",
+          "battery_soc_entity": "Battery state of charge",
+          "ev_power_entity": "EV charger power",
+          "import_price_entity": "Price of energy bought from the grid",
+          "export_price_entity": "Price of energy sold to the grid",
+          "invert_grid_sign": "Grid sensor shows export as positive",
+          "invert_battery_sign": "Battery sensor shows discharging as positive"
+        },
+        "data_description": {
+          "load_power_entity": "Consumption of the house without the EV charger.",
+          "grid_power_entity": "Expected: positive when buying, negative when selling.",
+          "battery_power_entity": "Expected: positive when charging, negative when discharging."
+        }
+      },
+      "installation": {
+        "title": "Installation",
+        "description": "Battery parameters and grid connection limits. A battery capacity of 0 means there is no battery. Leave a grid limit empty for no limit.",
+        "data": {
+          "battery_capacity_kwh": "Battery capacity",
+          "battery_min_soc": "Minimum battery charge",
+          "battery_max_soc": "Maximum battery charge",
+          "battery_max_charge_kw": "Maximum charging power",
+          "battery_max_discharge_kw": "Maximum discharging power",
+          "battery_efficiency": "Charging and discharging efficiency",
+          "grid_max_import_kw": "Grid import limit",
+          "grid_max_export_kw": "Grid export limit"
+        }
       }
     },
     "error": {
+      "duplicate_entity": "The same sensor was chosen more than once.",
+      "invalid_installation": "These values do not form a valid installation. Check that the minimum battery charge is lower than the maximum.",
+      "battery_capacity_required": "A battery charge sensor was chosen, so the battery capacity must be greater than 0.",
       "invalid_name": "The name must not be empty.",
       "invalid_simulation": "These values do not form a valid installation. Check that the minimum battery charge is lower than the maximum."
     },
@@ -70,13 +108,43 @@
           "import_price": "Price of energy bought from the grid",
           "export_price": "Price of energy sold to the grid"
         }
+      },
+      "entities": {
+        "title": "Data sources",
+        "description": "Choose the existing sensors of your installation. Changing them takes effect immediately.",
+        "data": {
+          "pv_power_entity": "PV production power",
+          "load_power_entity": "House consumption power",
+          "grid_power_entity": "Grid power",
+          "battery_power_entity": "Battery power",
+          "battery_soc_entity": "Battery state of charge",
+          "ev_power_entity": "EV charger power",
+          "import_price_entity": "Price of energy bought from the grid",
+          "export_price_entity": "Price of energy sold to the grid",
+          "invert_grid_sign": "Grid sensor shows export as positive",
+          "invert_battery_sign": "Battery sensor shows discharging as positive"
+        }
+      },
+      "installation": {
+        "title": "Installation",
+        "description": "Battery parameters and grid connection limits.",
+        "data": {
+          "battery_capacity_kwh": "Battery capacity",
+          "battery_min_soc": "Minimum battery charge",
+          "battery_max_soc": "Maximum battery charge",
+          "battery_max_charge_kw": "Maximum charging power",
+          "battery_max_discharge_kw": "Maximum discharging power",
+          "battery_efficiency": "Charging and discharging efficiency",
+          "grid_max_import_kw": "Grid import limit",
+          "grid_max_export_kw": "Grid export limit"
+        }
       }
     },
     "error": {
+      "duplicate_entity": "The same sensor was chosen more than once.",
+      "invalid_installation": "These values do not form a valid installation. Check that the minimum battery charge is lower than the maximum.",
+      "battery_capacity_required": "A battery charge sensor was chosen, so the battery capacity must be greater than 0.",
       "invalid_simulation": "These values do not form a valid installation. Check that the minimum battery charge is lower than the maximum."
-    },
-    "abort": {
-      "no_options": "This installation has no options to change yet."
     }
   },
   "selector": {

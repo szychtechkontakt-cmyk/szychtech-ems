@@ -43,6 +43,7 @@ pip install -r requirements_test.txt
 python -m pytest          # engine + repository tests
 ruff check .
 ruff format --check .
+export MYPYPATH=custom_components/szychtech_ems   # PowerShell: $env:MYPYPATH="..."
 mypy -p engine
 mypy tests/unit
 ```

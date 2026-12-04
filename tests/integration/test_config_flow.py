@@ -30,17 +30,14 @@ async def _start(hass: HomeAssistant) -> dict[str, Any]:
     return dict(result)
 
 
-async def test_entities_flow_creates_entry_directly(hass: HomeAssistant) -> None:
+async def test_entities_mode_asks_for_sources(hass: HomeAssistant) -> None:
     result = await _start(hass)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
         {CONF_NAME: "  Dom  ", CONF_SOURCE_MODE: "ha_entities"},
     )
-    await hass.async_block_till_done()
-
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "Dom"
-    assert result["data"] == {CONF_NAME: "Dom", CONF_SOURCE_MODE: "ha_entities"}
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "entities"
 
 
 async def test_simulation_flow_asks_for_installation(hass: HomeAssistant) -> None:
@@ -82,13 +79,16 @@ async def test_invalid_simulation_shows_error_and_recovers(
 async def test_empty_name_shows_error_and_recovers(hass: HomeAssistant) -> None:
     result = await _start(hass)
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_NAME: "   ", CONF_SOURCE_MODE: "ha_entities"}
+        result["flow_id"], {CONF_NAME: "   ", CONF_SOURCE_MODE: "simulation"}
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {CONF_NAME: "invalid_name"}
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_NAME: "Garaż", CONF_SOURCE_MODE: "ha_entities"}
+        result["flow_id"], {CONF_NAME: "Garaż", CONF_SOURCE_MODE: "simulation"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], dict(SIMULATION_DEFAULTS)
     )
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -138,7 +138,7 @@ async def test_options_flow_rejects_invalid_values(
     assert result["errors"] == {"base": "invalid_simulation"}
 
 
-async def test_options_flow_not_available_for_entities_mode(
+async def test_options_flow_for_entities_mode_starts_with_sources(
     hass: HomeAssistant,
 ) -> None:
     entry = MockConfigEntry(
@@ -151,5 +151,5 @@ async def test_options_flow_not_available_for_entities_mode(
     await hass.async_block_till_done()
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "no_options"
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "entities"

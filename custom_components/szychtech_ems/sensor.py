@@ -40,6 +40,7 @@ class SzychEmsSensorEntityDescription(SensorEntityDescription):
     """Diagnostic sensor reading one value from the coordinator data."""
 
     value_fn: Callable[[EmsData], StateType | datetime]
+    attr_fn: Callable[[EmsData], dict[str, Any]] | None = None
 
 
 DIAGNOSTIC_SENSORS: tuple[SzychEmsSensorEntityDescription, ...] = (
@@ -50,6 +51,7 @@ DIAGNOSTIC_SENSORS: tuple[SzychEmsSensorEntityDescription, ...] = (
         options=[status.value for status in EmsStatus],
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.status.value,
+        attr_fn=lambda data: {"data_issues": dict(data.data_issues)},
     ),
     SzychEmsSensorEntityDescription(
         key="operating_mode",
@@ -260,6 +262,12 @@ class SzychEmsSensor(SzychEmsEntity, SensorEntity):
     @property
     def native_value(self) -> StateType | datetime:
         return self.entity_description.value_fn(self.coordinator.data)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        if self.entity_description.attr_fn is None:
+            return None
+        return self.entity_description.attr_fn(self.coordinator.data)
 
 
 class SzychEmsSimulationSensor(SzychEmsSimulatedEntity, SensorEntity):

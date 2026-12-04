@@ -38,6 +38,11 @@ async def async_get_config_entry_diagnostics(
             "source_mode": data.source_mode.value,
             "last_update": data.last_update.isoformat(),
             "update_count": data.update_count,
+            "data_issues": dict(data.data_issues),
+            "entity_sources": {
+                quantity.value: entity_id
+                for quantity, entity_id in coordinator.entity_sources.items()
+            },
         },
         "simulation": None
         if simulation is None

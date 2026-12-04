@@ -20,6 +20,18 @@ MODEL: Final = "Energy Management System"
 
 CONF_SOURCE_MODE: Final = "source_mode"
 
+# Home Assistant entities used as data sources (config entry options).
+CONF_PV_POWER_ENTITY: Final = "pv_power_entity"
+CONF_LOAD_POWER_ENTITY: Final = "load_power_entity"
+CONF_GRID_POWER_ENTITY: Final = "grid_power_entity"
+CONF_BATTERY_POWER_ENTITY: Final = "battery_power_entity"
+CONF_BATTERY_SOC_ENTITY: Final = "battery_soc_entity"
+CONF_EV_POWER_ENTITY: Final = "ev_power_entity"
+CONF_IMPORT_PRICE_ENTITY: Final = "import_price_entity"
+CONF_EXPORT_PRICE_ENTITY: Final = "export_price_entity"
+CONF_INVERT_GRID_SIGN: Final = "invert_grid_sign"
+CONF_INVERT_BATTERY_SIGN: Final = "invert_battery_sign"
+
 # Optimiser preferences, adjustable live through number entities.
 DEFAULT_RESERVE_SOC: Final = 30.0
 DEFAULT_CHEAP_PRICE: Final = 0.60
