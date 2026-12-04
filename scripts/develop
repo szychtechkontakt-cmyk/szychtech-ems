@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Start Home Assistant with the integration from this repository loaded.
+# The UI is served on port 8123. Run scripts/setup first.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+mkdir -p config
+# Home Assistant looks for custom integrations in <config>/custom_components.
+ln -sfn "$PWD/custom_components" config/custom_components
+
+exec .venv-ha/bin/hass --config config --debug

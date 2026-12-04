@@ -1,0 +1,63 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up SzychTech EMS",
+        "description": "SzychTech EMS starts in monitoring mode. It never controls devices unless you explicitly enable control later.",
+        "data": {
+          "name": "Name",
+          "source_mode": "Data source"
+        },
+        "data_description": {
+          "name": "Name of this installation, for example Home or Garage.",
+          "source_mode": "Simulation works without any hardware. Existing entities use sensors already available in Home Assistant."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "The name must not be empty."
+    },
+    "abort": {
+      "already_configured": "An installation with this name is already configured."
+    }
+  },
+  "selector": {
+    "source_mode": {
+      "options": {
+        "simulation": "Simulation (no hardware needed)",
+        "ha_entities": "Existing Home Assistant entities"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "ok": "OK",
+          "degraded": "Degraded",
+          "error": "Error"
+        }
+      },
+      "operating_mode": {
+        "name": "Operating mode",
+        "state": {
+          "monitoring": "Monitoring",
+          "recommendation": "Recommendations",
+          "simulated_control": "Simulated control",
+          "real_control": "Real control"
+        }
+      },
+      "source_mode": {
+        "name": "Data source",
+        "state": {
+          "simulation": "Simulation",
+          "ha_entities": "Home Assistant entities"
+        }
+      },
+      "last_update": {
+        "name": "Last update"
+      }
+    }
+  }
+}

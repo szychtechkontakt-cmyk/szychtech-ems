@@ -12,8 +12,10 @@ venv/
 .coverage
 htmlcov/
 
-# Local Home Assistant config used during development
-config/
+# Home Assistant dev instance (scripts/develop): keep only the YAML config
+config/*
+!config/configuration.yaml
+.venv-ha/
 
 # Editors / OS
 .vscode/

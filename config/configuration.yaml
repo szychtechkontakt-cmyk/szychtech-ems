@@ -1,0 +1,31 @@
+# Minimal Home Assistant configuration for developing SzychTech EMS.
+# Used by scripts/develop. Everything else in config/ is git-ignored.
+
+homeassistant:
+  name: SzychTech EMS dev
+  unit_system: metric
+  time_zone: Europe/Warsaw
+  country: PL
+  currency: PLN
+
+frontend:
+config:
+history:
+logbook:
+energy:
+system_health:
+
+http:
+  # Codespaces and other dev proxies forward requests to Home Assistant.
+  use_x_forwarded_for: true
+  trusted_proxies:
+    - 127.0.0.1
+    - ::1
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+
+logger:
+  default: info
+  logs:
+    custom_components.szychtech_ems: debug

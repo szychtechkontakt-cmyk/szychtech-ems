@@ -12,7 +12,7 @@ requires-python = ">=3.13"
 [tool.ruff]
 target-version = "py313"
 line-length = 88
-extend-exclude = [".venv"]
+extend-exclude = [".venv", ".venv-ha", "config"]
 
 [tool.ruff.lint]
 select = [
@@ -32,7 +32,7 @@ select = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["custom_components", "engine"]
+known-first-party = ["custom_components", "engine", "const"]
 
 [tool.mypy]
 python_version = "3.13"

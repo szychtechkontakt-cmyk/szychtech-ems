@@ -1,8 +1,33 @@
 """SzychTech EMS - energy management integration for Home Assistant.
 
-Stage 1 skeleton. Config entry setup and unload are implemented in stage 2.
 The optimisation engine lives in the ``engine`` subpackage and never imports
-Home Assistant.
+Home Assistant. This module only wires the config entry to the coordinator
+and the entity platforms.
 """
 
 from __future__ import annotations
+
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.loader import async_get_integration
+
+from .const import DOMAIN
+from .coordinator import EmsCoordinator, SzychEmsConfigEntry
+
+PLATFORMS: list[Platform] = [Platform.SENSOR]
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: SzychEmsConfigEntry) -> bool:
+    """Set up SzychTech EMS from a config entry."""
+    integration = await async_get_integration(hass, DOMAIN)
+    coordinator = EmsCoordinator(hass, entry, str(integration.version))
+    await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = coordinator
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: SzychEmsConfigEntry) -> bool:
+    """Unload a config entry."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

@@ -4,9 +4,9 @@ Universal, open-source energy management system (EMS) for Home Assistant:
 monitoring, analysis and optimisation of energy flows for PV installations,
 home batteries, households and EV charging.
 
-> **Status: stage 1 of 9 - repository skeleton.** The integration does not
-> provide entities or configuration yet. Do not install it on a production
-> Home Assistant instance.
+> **Status: stage 2 of 9 - basic integration.** UI setup and diagnostic
+> sensors only; no energy data or recommendations yet. Do not install it on
+> a production Home Assistant instance.
 
 ## Design principles
 
@@ -54,6 +54,13 @@ They run in GitHub Actions on Linux; locally use Linux or WSL:
 pip install -r requirements_test_ha.txt
 python -m pytest tests/integration -o asyncio_mode=auto
 ```
+
+### Try it in a running Home Assistant
+
+Open the repository in **GitHub Codespaces** (Code -> Codespaces -> Create).
+The dev container installs Home Assistant and starts it with this
+integration loaded; open the forwarded port 8123. On Linux or WSL run
+`bash scripts/setup` once, then `bash scripts/develop`.
 
 ## Placeholders to fill in before publishing
 

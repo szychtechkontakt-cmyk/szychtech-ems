@@ -13,7 +13,15 @@ INTEGRATION_DIR = REPO_ROOT / "custom_components" / "szychtech_ems"
 
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 TEXT_SUFFIXES = {".py", ".json", ".md", ".toml", ".yaml", ".yml", ".txt", ".cfg"}
-SKIP_DIRS = {".git", ".venv", "venv", ".mypy_cache", ".ruff_cache", ".pytest_cache"}
+SKIP_DIRS = {
+    ".git",
+    ".venv",
+    ".venv-ha",
+    "venv",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".pytest_cache",
+}
 # Built with chr() so this file never contains the characters it forbids.
 LONG_DASHES = {chr(0x2013): "EN DASH", chr(0x2014): "EM DASH"}
 

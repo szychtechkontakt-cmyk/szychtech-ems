@@ -53,4 +53,6 @@ jobs:
       - run: pip install -r requirements_test_ha.txt
       - name: Home Assistant version under test
         run: python -c "from homeassistant.const import __version__; print(__version__)"
+      - name: mypy (integration, against installed Home Assistant)
+        run: mypy -p custom_components.szychtech_ems
       - run: python -m pytest tests/integration -o asyncio_mode=auto

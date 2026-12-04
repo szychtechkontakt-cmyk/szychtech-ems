@@ -7,7 +7,7 @@
     "energy.meters_monitoring"
   ],
   "codeowners": ["@szychtechkontakt-cmyk"],
-  "config_flow": false,
+  "config_flow": true,
   "dependencies": [],
   "documentation": "https://github.com/szychtechkontakt-cmyk/szychtech-ems",
   "integration_type": "hub",

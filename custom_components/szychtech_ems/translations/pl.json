@@ -1,0 +1,63 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Konfiguracja SzychTech EMS",
+        "description": "SzychTech EMS startuje w trybie monitorowania. Nigdy nie steruje urządzeniami, dopóki później świadomie nie włączysz sterowania.",
+        "data": {
+          "name": "Nazwa",
+          "source_mode": "Źródło danych"
+        },
+        "data_description": {
+          "name": "Nazwa tej instalacji, na przykład Dom albo Garaż.",
+          "source_mode": "Symulacja działa bez żadnego sprzętu. Istniejące encje korzystają z sensorów dostępnych już w Home Assistant."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Nazwa nie może być pusta."
+    },
+    "abort": {
+      "already_configured": "Instalacja o tej nazwie jest już skonfigurowana."
+    }
+  },
+  "selector": {
+    "source_mode": {
+      "options": {
+        "simulation": "Symulacja (bez sprzętu)",
+        "ha_entities": "Istniejące encje Home Assistant"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "ok": "OK",
+          "degraded": "Ograniczone działanie",
+          "error": "Błąd"
+        }
+      },
+      "operating_mode": {
+        "name": "Tryb pracy",
+        "state": {
+          "monitoring": "Monitorowanie",
+          "recommendation": "Rekomendacje",
+          "simulated_control": "Sterowanie symulowane",
+          "real_control": "Sterowanie rzeczywiste"
+        }
+      },
+      "source_mode": {
+        "name": "Źródło danych",
+        "state": {
+          "simulation": "Symulacja",
+          "ha_entities": "Encje Home Assistant"
+        }
+      },
+      "last_update": {
+        "name": "Ostatnia aktualizacja"
+      }
+    }
+  }
+}
