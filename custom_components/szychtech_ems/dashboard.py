@@ -28,8 +28,13 @@ from typing import Any, Final
 THEME_NAME: Final = "SzychTech"
 LANGUAGES: Final = ("pl", "en")
 DASHBOARD_FILENAME: Final = "szychtech_energy_flow.yaml"
-# Width : height of the flow diagram (flow_svg.WIDTH : flow_svg.HEIGHT).
+# Width : height of the flow diagram (flow_svg.LANDSCAPE and flow_svg.PORTRAIT).
 FLOW_ASPECT_RATIO: Final = "1000:700"
+FLOW_ASPECT_RATIO_PORTRAIT: Final = "600:1000"
+# Below this width the phone (portrait) diagram is shown instead of the wide one.
+PHONE_MAX_WIDTH_PX: Final = 600
+PHONE_QUERY: Final = f"(max-width: {PHONE_MAX_WIDTH_PX}px)"
+WIDE_QUERY: Final = f"(min-width: {PHONE_MAX_WIDTH_PX + 1}px)"
 
 # Option names, kept in sync with const.py by tests/unit/test_dashboard.py.
 OPT_BATTERY_CAPACITY: Final = "battery_capacity_kwh"
@@ -304,6 +309,7 @@ def entity_ids(
         result[key] = f"{platform}.{device}_{slugify(names[platform][key])}"
 
     add("image", "flow_diagram", main)
+    add("image", "flow_diagram_portrait", main)
     for key in (
         "status",
         "operating_mode",
@@ -450,18 +456,40 @@ def _tile(
     return card
 
 
-def flow_card(entity: str) -> dict[str, Any]:
-    """The energy flow picture: the integration's image entity, uncropped."""
-    return {
+def flow_card(
+    entity: str,
+    aspect_ratio: str = FLOW_ASPECT_RATIO,
+    media_query: str | None = None,
+) -> dict[str, Any]:
+    """The energy flow picture: the integration's image entity, uncropped,
+    optionally shown only on screens matching ``media_query``."""
+    card: dict[str, Any] = {
         "type": "picture-entity",
         "entity": entity,
         "show_name": False,
         "show_state": False,
         "fit_mode": "contain",
-        "aspect_ratio": FLOW_ASPECT_RATIO,
+        "aspect_ratio": aspect_ratio,
         "tap_action": {"action": "none"},
         "hold_action": {"action": "none"},
     }
+    if media_query:
+        card["visibility"] = [{"condition": "screen", "media_query": media_query}]
+    return card
+
+
+def diagram_cards(e: Mapping[str, str]) -> list[dict[str, Any]]:
+    """The wide diagram, plus the phone variant on narrow screens if it exists."""
+    if "flow_diagram_portrait" not in e:
+        return [flow_card(e["flow_diagram"])]
+    return [
+        flow_card(e["flow_diagram"], media_query=WIDE_QUERY),
+        flow_card(
+            e["flow_diagram_portrait"],
+            FLOW_ASPECT_RATIO_PORTRAIT,
+            media_query=PHONE_QUERY,
+        ),
+    ]
 
 
 KPI_TILES: Final = (
@@ -529,7 +557,7 @@ def build_dashboard(
     if "flow_diagram" in e:
         flow_cards: list[dict[str, Any]] = [
             _heading(t["flow"], "mdi:transmission-tower"),
-            _full(flow_card(e["flow_diagram"])),
+            *(_full(card) for card in diagram_cards(e)),
             _full({"type": "markdown", "content": t["legend"]}),
         ]
         if simulation:

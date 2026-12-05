@@ -18,21 +18,133 @@ from dataclasses import dataclass
 from html import escape
 from typing import Final
 
-WIDTH: Final = 1000
-HEIGHT: Final = 700
 
-NODE_W: Final = 290
-NODE_H: Final = 116
-MARGIN: Final = 20
-LEFT_X: Final = MARGIN
-RIGHT_X: Final = WIDTH - MARGIN - NODE_W
-TOP: Final = 74
-BOTTOM: Final = HEIGHT - 92
-MAX_RIBBON: Final = 78.0  # thickness of the busiest node's ribbons, in px
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Layout:
+    """Geometry of one variant of the drawing (offsets inside a node are
+    measured from the node's top left corner)."""
+
+    name: str
+    width: int
+    height: int
+    margin: float
+    node_w: float
+    node_h: float
+    top: float  # cards are drawn between top and bottom
+    bottom: float
+    max_ribbon: float  # thickness of the busiest node's ribbons, in px
+    icon_x: float
+    icon_y: float | None  # None centres the icon vertically
+    icon_r: float
+    icon_scale: float
+    title_x: float
+    title_y: float
+    title_size: float
+    text_x: float  # value and caption
+    value_y: float
+    value_size: float
+    caption_y: float
+    caption_size: float
+    header_scale: float
+    stacked_footer: bool  # key figures one per row instead of side by side
+    two_line_header: bool  # clock on its own line
+
+    @property
+    def left_x(self) -> float:
+        return self.margin
+
+    @property
+    def right_x(self) -> float:
+        return self.width - self.margin - self.node_w
+
+    @property
+    def title_w(self) -> float:
+        return self.node_w - self.title_x - 16
+
+    @property
+    def text_w(self) -> float:
+        return self.node_w - self.text_x - 16
+
+    @property
+    def aspect_ratio(self) -> str:
+        return f"{self.width}:{self.height}"
+
+
+# Wide screens: icon left of the texts, key figures in one row.
+LANDSCAPE: Final = Layout(
+    name="landscape",
+    width=1000,
+    height=700,
+    margin=20,
+    node_w=290,
+    node_h=116,
+    top=74,
+    bottom=608,
+    max_ribbon=78.0,
+    icon_x=48,
+    icon_y=None,
+    icon_r=31,
+    icon_scale=1.0,
+    title_x=92,
+    title_y=32,
+    title_size=15,
+    text_x=92,
+    value_y=70,
+    value_size=38,
+    caption_y=96,
+    caption_size=16,
+    header_scale=1.0,
+    stacked_footer=False,
+    two_line_header=False,
+)
+
+# Phones: narrower and taller, icon above a big value, figures stacked, so the
+# texts stay large when the picture is scaled down to a phone's width.
+PORTRAIT: Final = Layout(
+    name="portrait",
+    width=600,
+    height=1000,
+    margin=16,
+    node_w=250,
+    node_h=160,
+    top=92,
+    bottom=774,
+    max_ribbon=70.0,
+    icon_x=36,
+    icon_y=36,
+    icon_r=21,
+    icon_scale=0.66,
+    title_x=66,
+    title_y=42,
+    title_size=16,
+    text_x=20,
+    value_y=106,
+    value_size=46,
+    caption_y=136,
+    caption_size=19,
+    header_scale=1.15,
+    stacked_footer=True,
+    two_line_header=True,
+)
+
+LAYOUTS: Final = {LANDSCAPE.name: LANDSCAPE, PORTRAIT.name: PORTRAIT}
+
+# The landscape geometry under its historical names.
+WIDTH: Final = LANDSCAPE.width
+HEIGHT: Final = LANDSCAPE.height
+NODE_W: Final = LANDSCAPE.node_w
+NODE_H: Final = LANDSCAPE.node_h
+MARGIN: Final = LANDSCAPE.margin
+LEFT_X: Final = LANDSCAPE.left_x
+RIGHT_X: Final = LANDSCAPE.right_x
+TOP: Final = LANDSCAPE.top
+BOTTOM: Final = LANDSCAPE.bottom
+MAX_RIBBON: Final = LANDSCAPE.max_ribbon
+TEXT_X: Final = LANDSCAPE.text_x
+TEXT_W: Final = LANDSCAPE.text_w
+
 MIN_RIBBON: Final = 3.0
 FLOW_THRESHOLD_W: Final = 15.0  # below this a flow is not drawn
-TEXT_X: Final = 92  # text offset inside a node
-TEXT_W: Final = NODE_W - TEXT_X - 16
 
 FONT: Final = "Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
 DISPLAY_FONT: Final = "'Space Grotesk', Inter, 'Segoe UI', Roboto, Arial, sans-serif"
@@ -365,12 +477,13 @@ ICONS: Final = {
 # --- layout -----------------------------------------------------------------
 
 
-def _centres(count: int) -> list[float]:
+def _centres(count: int, layout: Layout = LANDSCAPE) -> list[float]:
     """Vertical centres of ``count`` nodes spread over the drawing area."""
+    top, bottom, height = layout.top, layout.bottom, layout.node_h
     if count == 1:
-        return [(TOP + BOTTOM) / 2]
-    step = (BOTTOM - TOP - NODE_H) / (count - 1)
-    return [TOP + NODE_H / 2 + i * step for i in range(count)]
+        return [(top + bottom) / 2]
+    step = (bottom - top - height) / (count - 1)
+    return [top + height / 2 + i * step for i in range(count)]
 
 
 def _caption(key: str, watts: float, soc: float | None, t: dict[str, str]) -> str:
@@ -407,10 +520,14 @@ def _node(
     language: str,
     soc: float | None,
     derived: bool,
+    layout: Layout = LANDSCAPE,
 ) -> str:
     t = TEXTS[language]
-    x = LEFT_X if node.side == "L" else RIGHT_X
-    y = cy - NODE_H / 2
+    lay = layout
+    x = lay.left_x if node.side == "L" else lay.right_x
+    y = cy - lay.node_h / 2
+    icon_cx = x + lay.icon_x
+    icon_cy = cy if lay.icon_y is None else y + lay.icon_y
     color = COLORS[node.key]
     active = node.watts > FLOW_THRESHOLD_W
     opacity = 1.0 if active else 0.55
@@ -421,52 +538,53 @@ def _node(
         caption = f"{caption} · {t['derived']}"
     parts = [
         f'<g opacity="{opacity}">',
-        f'<rect x="{x}" y="{y:.1f}" width="{NODE_W}" height="{NODE_H}" rx="24" '
-        f'fill="{PANEL}" fill-opacity="0.82" stroke="{color}" stroke-opacity="0.55" '
-        f'stroke-width="1.6"/>',
-        f'<rect x="{x}" y="{y + 24:.1f}" width="4" height="{NODE_H - 48}" rx="2" '
-        f'fill="{color}"/>',
-        f'<circle cx="{x + 48}" cy="{cy:.1f}" r="31" fill="{color}" '
-        f'fill-opacity="0.12" stroke="{color}" stroke-opacity="0.6"/>',
-        f'<g transform="translate({x + 48},{cy:.1f})">'
-        f"{_icon(ICONS[node.key], color)}</g>",
+        f'<rect x="{x}" y="{y:.1f}" width="{lay.node_w}" height="{lay.node_h}" '
+        f'rx="24" fill="{PANEL}" fill-opacity="0.82" stroke="{color}" '
+        f'stroke-opacity="0.55" stroke-width="1.6"/>',
+        f'<rect x="{x}" y="{y + 24:.1f}" width="4" height="{lay.node_h - 48}" '
+        f'rx="2" fill="{color}"/>',
+        f'<circle cx="{icon_cx}" cy="{icon_cy:.1f}" r="{lay.icon_r}" '
+        f'fill="{color}" fill-opacity="0.12" stroke="{color}" stroke-opacity="0.6"/>',
+        f'<g transform="translate({icon_cx},{icon_cy:.1f}) '
+        f'scale({lay.icon_scale})">{_icon(ICONS[node.key], color)}</g>',
         _text(
-            x + TEXT_X,
-            y + 32,
+            x + lay.title_x,
+            y + lay.title_y,
             title,
-            15,
+            lay.title_size,
             fill=MUTED,
             weight=700,
             spacing=1.8,
-            max_width=TEXT_W,
+            max_width=lay.title_w,
         ),
         _text(
-            x + TEXT_X,
-            y + 70,
+            x + lay.text_x,
+            y + lay.value_y,
             value,
-            38,
+            lay.value_size,
             weight=700,
             family=DISPLAY_FONT,
-            max_width=TEXT_W,
+            max_width=lay.text_w,
         ),
         _text(
-            x + TEXT_X,
-            y + 96,
+            x + lay.text_x,
+            y + lay.caption_y,
             caption,
-            16,
+            lay.caption_size,
             fill=color,
             weight=600,
-            max_width=TEXT_W,
+            max_width=lay.text_w,
         ),
     ]
     if node.key in ("bat_out", "bat_in") and soc is not None:
-        width = TEXT_W
+        width = lay.text_w
+        bar_y = y + lay.node_h - 13
         parts.append(
-            f'<rect x="{x + TEXT_X}" y="{y + NODE_H - 13:.1f}" width="{width}" '
+            f'<rect x="{x + lay.text_x}" y="{bar_y:.1f}" width="{width}" '
             f'height="5" rx="2.5" fill="#ffffff" fill-opacity="0.1"/>'
         )
         parts.append(
-            f'<rect x="{x + TEXT_X}" y="{y + NODE_H - 13:.1f}" '
+            f'<rect x="{x + lay.text_x}" y="{bar_y:.1f}" '
             f'width="{width * max(min(soc, 100), 0) / 100:.1f}" height="5" rx="2.5" '
             f'fill="url(#eco)"/>'
         )
@@ -480,9 +598,10 @@ def _ribbon(
     y0: float,
     y1: float,
     thickness: float,
+    layout: Layout = LANDSCAPE,
 ) -> tuple[str, str, str]:
     """Gradient definition, ribbon and moving particles of one flow."""
-    x0, x1 = LEFT_X + NODE_W, RIGHT_X
+    x0, x1 = layout.left_x + layout.node_w, layout.right_x
     xm = (x0 + x1) / 2
     top0, bottom0 = y0 - thickness / 2, y0 + thickness / 2
     top1, bottom1 = y1 - thickness / 2, y1 + thickness / 2
@@ -543,8 +662,46 @@ def _pill(x: float, y: float, width: float, label: str, value: str, color: str) 
     )
 
 
-def render_flow(data: FlowInput, language: str = "pl") -> str:
+def _row(x: float, y: float, width: float, label: str, value: str, color: str) -> str:
+    """A key figure as one full-width row: label left, value right."""
+    half = width / 2
+    return (
+        f'<rect x="{x:.1f}" y="{y}" width="{width:.1f}" height="{ROW_H}" '
+        f'rx="{ROW_H / 2}" fill="{PANEL}" fill-opacity="0.7" stroke="{GREEN}" '
+        f'stroke-opacity="0.22"/>'
+        + _text(
+            x + 26,
+            y + 35,
+            label,
+            16,
+            fill=MUTED,
+            weight=700,
+            spacing=1.6,
+            max_width=half - 10,
+        )
+        + _text(
+            x + width - 26,
+            y + 38,
+            value,
+            28,
+            fill=color,
+            weight=700,
+            anchor="end",
+            family=DISPLAY_FONT,
+            max_width=half - 60,
+        )
+    )
+
+
+ROW_H: Final = 56
+ROW_GAP: Final = 10
+
+
+def render_flow(
+    data: FlowInput, language: str = "pl", layout: Layout = LANDSCAPE
+) -> str:
     """The complete diagram as an SVG document."""
+    lay = layout
     language = language if language in TEXTS else "en"
     t = TEXTS[language]
     nodes, flows, grid = build_model(data)
@@ -555,7 +712,7 @@ def render_flow(data: FlowInput, language: str = "pl") -> str:
     right = [n for n in nodes if n.side == "R"]
     centre: dict[str, float] = {}
     for column in (left, right):
-        for node, cy in zip(column, _centres(len(column)), strict=True):
+        for node, cy in zip(column, _centres(len(column), lay), strict=True):
             centre[node.key] = cy
 
     # Scale: the busiest node's ribbons stack to MAX_RIBBON px.
@@ -563,7 +720,7 @@ def render_flow(data: FlowInput, language: str = "pl") -> str:
     for flow in flows:
         totals[flow.source] = totals.get(flow.source, 0.0) + flow.watts
         totals[flow.target] = totals.get(flow.target, 0.0) + flow.watts
-    scale = MAX_RIBBON / max(max(totals.values(), default=1.0), 1.0)
+    scale = lay.max_ribbon / max(max(totals.values(), default=1.0), 1.0)
 
     # Stack ribbons within each node, ordered by the other end to avoid crossings.
     cursor: dict[str, float] = {
@@ -604,28 +761,40 @@ def render_flow(data: FlowInput, language: str = "pl") -> str:
             attach[(flow.source, index)],
             attach[(flow.target, index)],
             thickness,
+            lay,
         )
         defs.append(gradient)
         ribbons.append(ribbon)
         particles.append(dots)
 
     # Header.
+    k = lay.header_scale
+    title_size, badge_size, live_size = 18 * k, 13 * k, 15 * k
     header = [
-        _text(MARGIN + 4, 38, t["title"], 18, fill=MUTED, weight=700, spacing=3.2)
+        _text(
+            lay.margin + 4,
+            38,
+            t["title"],
+            title_size,
+            fill=MUTED,
+            weight=700,
+            spacing=3.2,
+        )
     ]
-    badge_x = MARGIN + 4 + text_width(t["title"], 18, 3.2) + 20
+    badge_x = lay.margin + 4 + text_width(t["title"], title_size, 3.2) + 20
     if data.simulated:
         label = t["simulation"]
-        width = text_width(label, 13, 1.6) + 28
+        width = text_width(label, badge_size, 1.6) + 28
+        height = 28 * k
         header.append(
-            f'<rect x="{badge_x:.1f}" y="18" width="{width:.1f}" height="28" rx="14" '
-            f'fill="{YELLOW}" fill-opacity="0.14" stroke="{YELLOW}" '
-            'stroke-opacity="0.6"/>'
+            f'<rect x="{badge_x:.1f}" y="{38 - 20 * k:.1f}" width="{width:.1f}" '
+            f'height="{height:.1f}" rx="{height / 2:.1f}" fill="{YELLOW}" '
+            f'fill-opacity="0.14" stroke="{YELLOW}" stroke-opacity="0.6"/>'
             + _text(
                 badge_x + width / 2,
-                37,
+                38 - 20 * k + height / 2 + badge_size * 0.36,
                 label,
-                13,
+                badge_size,
                 fill=YELLOW,
                 weight=700,
                 anchor="middle",
@@ -633,21 +802,26 @@ def render_flow(data: FlowInput, language: str = "pl") -> str:
             )
         )
     live = f"{t['live']} · {data.updated}" if data.updated else t["live"]
-    live_width = text_width(live, 15, 2)
+    live_width = text_width(live, live_size, 2)
+    if lay.two_line_header:  # clock on its own line, left aligned
+        dot_x, live_x, live_y, anchor = lay.margin + 10, lay.margin + 26, 74, "start"
+    else:
+        live_x, live_y, anchor = lay.width - lay.margin - 4, 37, "end"
+        dot_x = live_x - live_width - 16
     header.append(
         _text(
-            WIDTH - MARGIN - 4,
-            37,
+            live_x,
+            live_y,
             live,
-            15,
+            live_size,
             fill=MUTED,
             weight=700,
-            anchor="end",
+            anchor=anchor,
             spacing=2,
         )
     )
     header.append(
-        f'<circle cx="{WIDTH - MARGIN - 4 - live_width - 16:.1f}" cy="31" r="5" '
+        f'<circle cx="{dot_x:.1f}" cy="{live_y - live_size * 0.4:.1f}" r="5" '
         f'fill="{GREEN}" filter="url(#glow)"><animate attributeName="opacity" '
         f'values="1;0.25;1" dur="2s" repeatCount="indefinite"/></circle>'
     )
@@ -679,28 +853,34 @@ def render_flow(data: FlowInput, language: str = "pl") -> str:
     else:
         word = t["grid_in"] if grid > 0 else t["grid_out"]
         balance = f"{word} {fmt_power(grid, language)}"
-    pill_w = (WIDTH - 2 * MARGIN - 2 * 14) / 3
-    y = HEIGHT - 70
-    footer = [
-        _pill(MARGIN, y, pill_w, t["autarky"], fmt_percent(autarky, language), GREEN),
-        _pill(
-            MARGIN + pill_w + 14,
-            y,
-            pill_w,
-            t["selfuse"],
-            fmt_percent(selfuse, language),
-            YELLOW,
-        ),
-        _pill(MARGIN + 2 * (pill_w + 14), y, pill_w, t["balance"], balance, BLUE),
-    ]
+    figures = (
+        (t["autarky"], fmt_percent(autarky, language), GREEN),
+        (t["selfuse"], fmt_percent(selfuse, language), YELLOW),
+        (t["balance"], balance, BLUE),
+    )
+    if lay.stacked_footer:
+        row_w = lay.width - 2 * lay.margin
+        y = lay.height - lay.margin - 3 * ROW_H - 2 * ROW_GAP
+        footer = [
+            _row(lay.margin, y + i * (ROW_H + ROW_GAP), row_w, *figure)
+            for i, figure in enumerate(figures)
+        ]
+    else:
+        pill_w = (lay.width - 2 * lay.margin - 2 * 14) / 3
+        y = lay.height - 70
+        footer = [
+            _pill(lay.margin + i * (pill_w + 14), y, pill_w, *figure)
+            for i, figure in enumerate(figures)
+        ]
 
     nodes_svg = [
-        _node(node, centre[node.key], language, soc, derived) for node in nodes
+        _node(node, centre[node.key], language, soc, derived, lay) for node in nodes
     ]
     return (
         '<?xml version="1.0" encoding="UTF-8"?>'
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" '
-        f'width="{WIDTH}" height="{HEIGHT}" font-family="{FONT}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" '
+        f'viewBox="0 0 {lay.width} {lay.height}" '
+        f'width="{lay.width}" height="{lay.height}" font-family="{FONT}">'
         f"<title>SzychTech EMS - {escape(t['title'].lower())}</title>"
         f"<defs>{''.join(defs)}</defs>"
         + "".join(ribbons)

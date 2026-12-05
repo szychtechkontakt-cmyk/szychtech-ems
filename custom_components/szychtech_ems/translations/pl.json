@@ -191,6 +191,9 @@
     "image": {
       "flow_diagram": {
         "name": "Diagram przepływu energii"
+      },
+      "flow_diagram_portrait": {
+        "name": "Diagram przepływu energii (telefon)"
       }
     },
     "select": {

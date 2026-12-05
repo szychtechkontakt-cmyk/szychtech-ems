@@ -198,9 +198,11 @@ async def test_flow_sensor_goes_unknown_when_data_is_out_of_date(
     assert state.state == "unknown"  # a dead sensor is never shown as current
 
 
-def _flow_entity(hass: HomeAssistant, entry: MockConfigEntry) -> str:
+def _flow_entity(
+    hass: HomeAssistant, entry: MockConfigEntry, key: str = "flow_diagram"
+) -> str:
     entity_id = er.async_get(hass).async_get_entity_id(
-        "image", DOMAIN, f"{entry.entry_id}_flow_diagram"
+        "image", DOMAIN, f"{entry.entry_id}_{key}"
     )
     assert entity_id is not None
     return entity_id
@@ -210,9 +212,10 @@ async def _picture(
     hass: HomeAssistant,
     client_factory: ClientSessionGenerator,
     entry: MockConfigEntry,
+    key: str = "flow_diagram",
 ) -> str:
     """The flow diagram as the dashboard would load it."""
-    state = hass.states.get(_flow_entity(hass, entry))
+    state = hass.states.get(_flow_entity(hass, entry, key))
     assert state is not None
     client = await client_factory()
     response = await client.get(state.attributes["entity_picture"])
@@ -247,6 +250,29 @@ async def test_flow_diagram_is_served_with_live_simulated_values(
     assert "kW" in svg  # noon: PV produces several kW
     assert "<animateMotion" in svg  # energy flows, particles move
     assert "<script" not in svg
+
+
+async def test_phone_diagram_is_a_tall_picture_with_the_same_values(
+    hass: HomeAssistant,
+    hass_client_no_auth: ClientSessionGenerator,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await hass.config.async_update(language="pl")
+    freezer.move_to("2026-06-21 11:00:00+00:00")
+    entry = await _setup(hass, mode="simulation", options=dict(SIMULATION_DEFAULTS))
+    wide = await _picture(hass, hass_client_no_auth, entry)
+    phone = await _picture(hass, hass_client_no_auth, entry, "flow_diagram_portrait")
+
+    def size(svg: str) -> tuple[float, float]:
+        root = ET.fromstring(svg)
+        return float(root.get("width", "0")), float(root.get("height", "0"))
+
+    width, height = size(phone)
+    assert height > width  # portrait
+    wide_w, wide_h = size(wide)
+    assert wide_w > wide_h  # landscape
+    assert "PRZEPŁYW ENERGII" in phone
+    assert "kW" in phone
 
 
 async def test_flow_diagram_follows_the_real_sensors(

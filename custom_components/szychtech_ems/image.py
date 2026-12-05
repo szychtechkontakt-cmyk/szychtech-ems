@@ -11,7 +11,7 @@ from .coordinator import EmsCoordinator, SzychEmsConfigEntry
 from .dashboard import language_for
 from .engine.models import EnergySnapshot, Quantity
 from .entity import SzychEmsEntity
-from .flow_svg import FlowInput, render_flow
+from .flow_svg import LANDSCAPE, PORTRAIT, FlowInput, Layout, render_flow
 
 PARALLEL_UPDATES = 0
 
@@ -19,6 +19,15 @@ FLOW_DIAGRAM = ImageEntityDescription(
     key="flow_diagram",
     translation_key="flow_diagram",
 )
+# The same diagram laid out for narrow, tall phone screens.
+FLOW_DIAGRAM_PORTRAIT = ImageEntityDescription(
+    key="flow_diagram_portrait",
+    translation_key="flow_diagram_portrait",
+)
+LAYOUT_OF: dict[str, Layout] = {
+    FLOW_DIAGRAM.key: LANDSCAPE,
+    FLOW_DIAGRAM_PORTRAIT.key: PORTRAIT,
+}
 
 
 def flow_input(
@@ -56,7 +65,11 @@ async def async_setup_entry(
     entry: SzychEmsConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([FlowDiagramImage(entry.runtime_data)])
+    coordinator = entry.runtime_data
+    async_add_entities(
+        FlowDiagramImage(coordinator, description)
+        for description in (FLOW_DIAGRAM, FLOW_DIAGRAM_PORTRAIT)
+    )
 
 
 class FlowDiagramImage(SzychEmsEntity, ImageEntity):
@@ -69,9 +82,14 @@ class FlowDiagramImage(SzychEmsEntity, ImageEntity):
 
     _attr_content_type = "image/svg+xml"
 
-    def __init__(self, coordinator: EmsCoordinator) -> None:
-        SzychEmsEntity.__init__(self, coordinator, FLOW_DIAGRAM)
+    def __init__(
+        self,
+        coordinator: EmsCoordinator,
+        description: ImageEntityDescription = FLOW_DIAGRAM,
+    ) -> None:
+        SzychEmsEntity.__init__(self, coordinator, description)
         ImageEntity.__init__(self, coordinator.hass)
+        self._layout = LAYOUT_OF[description.key]
         self._attr_image_last_updated = dt_util.utcnow()
 
     @property
@@ -91,5 +109,6 @@ class FlowDiagramImage(SzychEmsEntity, ImageEntity):
         svg = render_flow(
             flow_input(data.snapshot, self.coordinator, updated),
             language_for(self.hass.config.language),
+            self._layout,
         )
         return svg.encode("utf-8")

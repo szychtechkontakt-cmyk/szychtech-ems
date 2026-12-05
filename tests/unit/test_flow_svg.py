@@ -232,31 +232,73 @@ def _extent(element: ET.Element) -> tuple[float, float]:
     return x, x + width
 
 
+LAYOUTS = list(f.LAYOUTS.values())
+
+
+@pytest.mark.parametrize("layout", LAYOUTS, ids=lambda x: x.name)
 @pytest.mark.parametrize("language", ["pl", "en"])
 @pytest.mark.parametrize("scene", list(SCENES))
-def test_no_text_leaves_the_picture(scene: str, language: str) -> None:
-    svg = f.render_flow(SCENES[scene], language)
+def test_no_text_leaves_the_picture(
+    scene: str, language: str, layout: f.Layout
+) -> None:
+    svg = f.render_flow(SCENES[scene], language, layout)
     for element in texts(svg):
         left, right = _extent(element)
         content = "".join(element.itertext())
-        assert left >= f.MARGIN - 1, content
-        assert right <= f.WIDTH - f.MARGIN + 1, content
+        assert left >= layout.margin - 1, content
+        assert right <= layout.width - layout.margin + 1, content
 
 
+@pytest.mark.parametrize("layout", LAYOUTS, ids=lambda x: x.name)
 @pytest.mark.parametrize("language", ["pl", "en"])
 @pytest.mark.parametrize("scene", list(SCENES))
-def test_no_text_overflows_its_card(scene: str, language: str) -> None:
-    svg = f.render_flow(SCENES[scene], language)
-    left_card = (f.LEFT_X, f.LEFT_X + f.NODE_W)
-    right_card = (f.RIGHT_X, f.RIGHT_X + f.NODE_W)
+def test_no_text_overflows_its_card(
+    scene: str, language: str, layout: f.Layout
+) -> None:
+    svg = f.render_flow(SCENES[scene], language, layout)
+    left_card = (layout.left_x, layout.left_x + layout.node_w)
+    right_card = (layout.right_x, layout.right_x + layout.node_w)
     for element in texts(svg):
-        if not f.TOP <= float(element.get("y", "0")) <= f.BOTTOM:
+        if not layout.top <= float(element.get("y", "0")) <= layout.bottom:
             continue  # header and footer are outside the cards
         _, right = _extent(element)
         content = "".join(element.itertext())
         for start, end in (left_card, right_card):
             if start <= float(element.get("x", "0")) < end:
                 assert right <= end - 8, (content, right, end)
+
+
+@pytest.mark.parametrize("layout", LAYOUTS, ids=lambda x: x.name)
+def test_layout_geometry_is_consistent(layout: f.Layout) -> None:
+    svg = f.render_flow(STRESS, "pl", layout)
+    assert parse(svg).get("viewBox") == f"0 0 {layout.width} {layout.height}"
+    assert layout.right_x - (layout.left_x + layout.node_w) >= 40  # room for ribbons
+    four = f._centres(4, layout)
+    assert four[0] - layout.node_h / 2 >= layout.top - 1e-6
+    assert four[-1] + layout.node_h / 2 <= layout.bottom + 1e-6
+    assert all(b - a >= layout.node_h for a, b in itertools.pairwise(four))
+
+
+def test_portrait_texts_stay_readable_on_a_phone() -> None:
+    """Scaled to a 390 px wide phone, values and captions keep a usable size."""
+    scale = 390 / f.PORTRAIT.width
+    svg = f.render_flow(STRESS, "pl", f.PORTRAIT)
+    sizes = [float(e.get("font-size", "0")) * scale for e in texts(svg)]
+    assert min(sizes) >= 9.5
+    landscape = f.render_flow(STRESS, "pl", f.LANDSCAPE)
+    land_scale = 390 / f.LANDSCAPE.width
+    assert max(sizes) > max(
+        float(e.get("font-size", "0")) * land_scale for e in texts(landscape)
+    )
+
+
+def test_portrait_stacks_the_key_figures_and_the_clock() -> None:
+    svg = f.render_flow(NOON, "pl", f.PORTRAIT)
+    for figure in ("AUTONOMIA DOMU", "AUTOKONSUMPCJA PV", "BILANS SIECI"):
+        assert figure in svg
+    clock = next(e for e in texts(svg) if "12:03:45" in "".join(e.itertext()))
+    assert float(clock.get("y", "0")) > 60  # second header line
+    assert clock.get("text-anchor") == "start"
 
 
 def test_long_text_is_shrunk_to_fit() -> None:
@@ -289,8 +331,9 @@ def test_every_scene_combination_is_valid_and_contained() -> None:
             has_ev=True,
             updated="00:00:00",
         )
-        svg = f.render_flow(data, "pl")
-        for element in texts(svg):
-            left, right = _extent(element)
-            assert left >= f.MARGIN - 1
-            assert right <= f.WIDTH - f.MARGIN + 1
+        for layout in LAYOUTS:
+            svg = f.render_flow(data, "pl", layout)
+            for element in texts(svg):
+                left, right = _extent(element)
+                assert left >= layout.margin - 1
+                assert right <= layout.width - layout.margin + 1

@@ -52,6 +52,24 @@ views:
               action: none
             hold_action:
               action: none
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 601px)"
+            grid_options:
+              columns: full
+          - type: picture-entity
+            entity: image.dom_energy_flow_diagram_phone
+            show_name: false
+            show_state: false
+            fit_mode: contain
+            aspect_ratio: "600:1000"
+            tap_action:
+              action: none
+            hold_action:
+              action: none
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 600px)"
             grid_options:
               columns: full
           - type: markdown

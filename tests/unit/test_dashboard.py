@@ -218,6 +218,35 @@ def test_energy_tiles_have_short_readable_names() -> None:
 
 def test_aspect_ratio_constant_matches_the_drawing() -> None:
     assert f"{flow_svg.WIDTH}:{flow_svg.HEIGHT}" == dashboard.FLOW_ASPECT_RATIO
+    assert flow_svg.LANDSCAPE.aspect_ratio == dashboard.FLOW_ASPECT_RATIO
+    assert flow_svg.PORTRAIT.aspect_ratio == dashboard.FLOW_ASPECT_RATIO_PORTRAIT
+
+
+def test_phones_get_the_portrait_diagram_and_wide_screens_the_landscape() -> None:
+    pictures = [c for c in all_cards(build()) if c["type"] == "picture-entity"]
+    by_entity = {c["entity"]: c for c in pictures}
+    assert set(by_entity) == {
+        "image.dom_energy_flow_diagram",
+        "image.dom_energy_flow_diagram_phone",
+    }
+    wide = by_entity["image.dom_energy_flow_diagram"]
+    phone = by_entity["image.dom_energy_flow_diagram_phone"]
+    assert phone["aspect_ratio"] == dashboard.FLOW_ASPECT_RATIO_PORTRAIT
+    queries = [card["visibility"][0]["media_query"] for card in (wide, phone)]
+    assert queries == [dashboard.WIDE_QUERY, dashboard.PHONE_QUERY]
+    assert all(c["visibility"][0]["condition"] == "screen" for c in (wide, phone))
+    # Exactly one of them matches any width.
+    edge = dashboard.PHONE_MAX_WIDTH_PX
+    assert f"max-width: {edge}px" in dashboard.PHONE_QUERY
+    assert f"min-width: {edge + 1}px" in dashboard.WIDE_QUERY
+
+
+def test_without_the_phone_entity_the_wide_diagram_is_always_shown() -> None:
+    e = {k: v for k, v in ids().items() if k != "flow_diagram_portrait"}
+    result = dashboard.build_dashboard(e, simulation=True, language="pl")
+    pictures = [c for c in all_cards(result) if c["type"] == "picture-entity"]
+    assert len(pictures) == 1
+    assert "visibility" not in pictures[0]
 
 
 def test_simulation_marks_values_as_simulated_and_real_mode_does_not() -> None:
