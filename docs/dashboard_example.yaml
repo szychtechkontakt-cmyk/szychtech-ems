@@ -203,7 +203,7 @@ views:
             grid_options:
               columns: full
       - type: grid
-        column_span: 2
+        column_span: 4
         cards:
           - type: heading
             heading: "Historia z 24 godzin"
@@ -213,15 +213,26 @@ views:
             title: Moce
             hours_to_show: 24
             entities:
-              - sensor.dom_simulation_pv_power
-              - sensor.dom_simulation_house_consumption
-              - sensor.dom_simulation_grid_power
-              - sensor.dom_simulation_battery_power
+              - entity: sensor.dom_simulation_pv_power
+                name: "Produkcja PV"
+              - entity: sensor.dom_simulation_house_consumption
+                name: "Zużycie domu"
+              - entity: sensor.dom_simulation_grid_power
+                name: "Sieć (+ pobór, - oddawanie)"
+              - entity: sensor.dom_simulation_battery_power
+                name: "Magazyn (+ ładowanie, - rozładowanie)"
+              - entity: sensor.dom_simulation_ev_charging_power
+                name: "Ładowarka EV"
+            grid_options:
+              columns: 24
           - type: history-graph
             title: "Naładowanie magazynu"
             hours_to_show: 24
             entities:
-              - sensor.dom_simulation_battery_charge
+              - entity: sensor.dom_simulation_battery_charge
+                name: "Naładowanie magazynu"
+            grid_options:
+              columns: 24
       - type: grid
         column_span: 4
         cards:

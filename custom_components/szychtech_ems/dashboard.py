@@ -637,15 +637,18 @@ def build_dashboard(
             )
         sections.append({"type": "grid", "column_span": 2, "cards": rec_cards})
 
-    # History.
+    # History: full width, two graphs side by side, legend with readable names.
+    history_span = 4
     history: list[dict[str, Any]] = [_heading(t["history"], "mdi:chart-line")]
+    labels = {key: t[label] for key, label, _icon, _color in KPI_TILES}
     power = [
-        e[k]
-        for k in ("pv_power", "load_power", "grid_power", "battery_power")
+        {"entity": e[k], "name": labels[k]}
+        for k in ("pv_power", "load_power", "grid_power", "battery_power", "ev_power")
         if k in e
     ]
+    graphs: list[dict[str, Any]] = []
     if power:
-        history.append(
+        graphs.append(
             {
                 "type": "history-graph",
                 "title": t["power_history"],
@@ -654,15 +657,17 @@ def build_dashboard(
             }
         )
     if "battery_soc" in e:
-        history.append(
+        graphs.append(
             {
                 "type": "history-graph",
                 "title": t["battery_soc"],
                 "hours_to_show": 24,
-                "entities": [e["battery_soc"]],
+                "entities": [{"entity": e["battery_soc"], "name": t["battery_soc"]}],
             }
         )
-    sections.append({"type": "grid", "column_span": 2, "cards": history})
+    width = COLUMNS_PER_SPAN * history_span // max(len(graphs), 1)
+    history += [_cols(graph, width) for graph in graphs]
+    sections.append({"type": "grid", "column_span": history_span, "cards": history})
 
     # Energy totals and money (simulation only).
     energy = [e[key] for key in ENERGY_KEYS_SHOWN if key in e]
