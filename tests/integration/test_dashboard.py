@@ -258,7 +258,8 @@ async def test_phone_diagram_is_a_tall_picture_with_the_same_values(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     await hass.config.async_update(language="pl")
-    freezer.move_to("2026-06-21 11:00:00+00:00")
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2026-06-21 13:00:00+00:00")  # noon sun: several kW of PV
     entry = await _setup(hass, mode="simulation", options=dict(SIMULATION_DEFAULTS))
     wide = await _picture(hass, hass_client_no_auth, entry)
     phone = await _picture(hass, hass_client_no_auth, entry, "flow_diagram_portrait")
