@@ -98,6 +98,18 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "power_history": "Moce",
         "energy": "Energia i oszczędności",
         "energy_hint": "Sumy od uruchomienia symulacji.",
+        "e_pv_energy": "Energia z PV",
+        "e_load_energy": "Zużyta w domu",
+        "e_grid_import_energy": "Kupiona z sieci",
+        "e_grid_export_energy": "Oddana do sieci",
+        "e_self_consumed_pv_energy": "PV zużyte na miejscu",
+        "e_battery_charge_energy": "Ładowanie magazynu",
+        "e_battery_discharge_energy": "Rozładowanie magazynu",
+        "e_battery_losses": "Straty magazynu",
+        "e_ev_energy": "Ładowanie EV",
+        "e_energy_cost": "Koszt energii",
+        "e_savings": "Oszczędności",
+        "e_simulation_status": "Status symulacji",
         "simulated_note": (
             "Wszystkie wartości są symulowane: system działa bez sprzętu."
         ),
@@ -148,6 +160,18 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "power_history": "Power",
         "energy": "Energy and savings",
         "energy_hint": "Totals since the simulation started.",
+        "e_pv_energy": "PV energy",
+        "e_load_energy": "Used in the house",
+        "e_grid_import_energy": "Bought from the grid",
+        "e_grid_export_energy": "Sold to the grid",
+        "e_self_consumed_pv_energy": "PV used on site",
+        "e_battery_charge_energy": "Storage charging",
+        "e_battery_discharge_energy": "Storage discharging",
+        "e_battery_losses": "Storage losses",
+        "e_ev_energy": "EV charging",
+        "e_energy_cost": "Energy cost",
+        "e_savings": "Savings",
+        "e_simulation_status": "Simulation status",
         "simulated_note": "All values are simulated: the system runs without hardware.",
     },
 }
@@ -383,9 +407,25 @@ def _heading(
     return card
 
 
+# Sections view: a section spanning N view columns has an inner grid of 12 * N
+# columns and a card takes 12 of them by default (one view column). Cards that
+# must use the whole section width say so explicitly.
+COLUMNS_PER_SPAN: Final = 12
+
+
+def _full(card: dict[str, Any]) -> dict[str, Any]:
+    """Card over the whole width of its section."""
+    return {**card, "grid_options": {"columns": "full"}}
+
+
+def _cols(card: dict[str, Any], columns: int) -> dict[str, Any]:
+    """Card over ``columns`` of the section's 12 * span columns."""
+    return {**card, "grid_options": {"columns": columns}}
+
+
 def _half(card: dict[str, Any]) -> dict[str, Any]:
-    """Place a card on half of its section's width (two per row)."""
-    return {**card, "grid_options": {"columns": 6}}
+    """Half of a two-column section (two cards per row)."""
+    return _cols(card, COLUMNS_PER_SPAN)
 
 
 def _tile(
@@ -447,6 +487,21 @@ ENERGY_KEYS_SHOWN: Final = (
     "simulation_status",
 )
 
+ENERGY_ICONS: Final = {
+    "pv_energy": "mdi:solar-power-variant",
+    "load_energy": "mdi:home-lightning-bolt-outline",
+    "grid_import_energy": "mdi:transmission-tower-import",
+    "grid_export_energy": "mdi:transmission-tower-export",
+    "self_consumed_pv_energy": "mdi:home-import-outline",
+    "battery_charge_energy": "mdi:battery-arrow-up",
+    "battery_discharge_energy": "mdi:battery-arrow-down",
+    "battery_losses": "mdi:fire",
+    "ev_energy": "mdi:ev-station",
+    "energy_cost": "mdi:cash-minus",
+    "savings": "mdi:piggy-bank-outline",
+    "simulation_status": "mdi:information-outline",
+}
+
 
 def build_dashboard(
     entities: Mapping[str, str], *, simulation: bool, language: str = "pl"
@@ -466,7 +521,7 @@ def build_dashboard(
     ]
     hero_cards: list[dict[str, Any]] = [
         _heading(t["title"], "mdi:leaf-circle", badges=badges),
-        {"type": "markdown", "content": f"**{t['tagline']}**  \n{t['hero']}"},
+        _full({"type": "markdown", "content": f"**{t['tagline']}**  \n{t['hero']}"}),
     ]
     sections.append({"type": "grid", "column_span": 4, "cards": hero_cards})
 
@@ -474,11 +529,13 @@ def build_dashboard(
     if "flow_diagram" in e:
         flow_cards: list[dict[str, Any]] = [
             _heading(t["flow"], "mdi:transmission-tower"),
-            flow_card(e["flow_diagram"]),
-            {"type": "markdown", "content": t["legend"]},
+            _full(flow_card(e["flow_diagram"])),
+            _full({"type": "markdown", "content": t["legend"]}),
         ]
         if simulation:
-            flow_cards.append({"type": "markdown", "content": t["simulated_note"]})
+            flow_cards.append(
+                _full({"type": "markdown", "content": t["simulated_note"]})
+            )
         sections.append({"type": "grid", "column_span": 3, "cards": flow_cards})
 
     # Key values with 24 hour trend lines, in a narrow column beside it.
@@ -499,7 +556,7 @@ def build_dashboard(
             }
         )
     now_cards += [
-        _tile(e[key], name=t[label], icon=icon, color=color, trend=True)
+        _full(_tile(e[key], name=t[label], icon=icon, color=color, trend=True))
         for key, label, icon, color in KPI_TILES
         if key in e
     ]
@@ -519,7 +576,7 @@ def build_dashboard(
             )
         rec_cards: list[dict[str, Any]] = [
             _heading(t["recommendation"], "mdi:lightbulb-on-outline"),
-            {"type": "markdown", "content": content},
+            _full({"type": "markdown", "content": content}),
             _half(_tile(rec, name=t["rec_type"], icon="mdi:brain", color="green")),
         ]
         if "safety_check" in e:
@@ -559,7 +616,9 @@ def build_dashboard(
                 )
             )
         rec_cards.append(
-            {"type": "markdown", "title": t["howto_title"], "content": t["howto"]}
+            _full(
+                {"type": "markdown", "title": t["howto_title"], "content": t["howto"]}
+            )
         )
         settings = [
             {"entity": e[key], "name": t[label]}
@@ -572,7 +631,9 @@ def build_dashboard(
         ]
         if settings:
             rec_cards.append(
-                {"type": "entities", "title": t["settings"], "entities": settings}
+                _full(
+                    {"type": "entities", "title": t["settings"], "entities": settings}
+                )
             )
         sections.append({"type": "grid", "column_span": 2, "cards": rec_cards})
 
@@ -608,11 +669,17 @@ def build_dashboard(
     if energy:
         cards: list[dict[str, Any]] = [
             _heading(t["energy"], "mdi:cash"),
-            {"type": "markdown", "content": t["energy_hint"]},
+            _full({"type": "markdown", "content": t["energy_hint"]}),
         ]
+        # Four per row, each with a short explicit name (the entity's own name
+        # would start with the long device name and be cut off).
         cards += [
-            {**_tile(entity, vertical=True), "grid_options": {"columns": 4}}
-            for entity in energy
+            _cols(
+                _tile(e[key], name=t[f"e_{key}"], icon=ENERGY_ICONS.get(key)),
+                COLUMNS_PER_SPAN,
+            )
+            for key in ENERGY_KEYS_SHOWN
+            if key in e
         ]
         sections.append({"type": "grid", "column_span": 4, "cards": cards})
 

@@ -190,6 +190,30 @@ def test_the_diagram_gets_the_widest_section() -> None:
         s for s in sections if any(c["type"] == "picture-entity" for c in s["cards"])
     )
     assert flow["column_span"] == 3  # large captions, nothing cramped
+    # The diagram must fill its whole multi-column section, not one sub-column.
+    for card in flow["cards"]:
+        if card["type"] != "heading":  # headings always span the section
+            assert card["grid_options"]["columns"] == "full"
+
+
+def test_card_widths_fit_their_section_grid() -> None:
+    for section in build()["views"][0]["sections"]:
+        limit = dashboard.COLUMNS_PER_SPAN * section.get("column_span", 1)
+        for card in section["cards"]:
+            columns = card.get("grid_options", {}).get("columns", "full")
+            assert columns == "full" or 0 < columns <= limit
+
+
+def test_energy_tiles_have_short_readable_names() -> None:
+    sections = build()["views"][0]["sections"]
+    names = [
+        c.get("name")
+        for s in sections
+        for c in s["cards"]
+        if c["type"] == "tile" and "energy" in c.get("entity", "")
+    ]
+    assert names, "energy tiles missing"
+    assert all(isinstance(n, str) and len(n) <= 24 for n in names)
 
 
 def test_aspect_ratio_constant_matches_the_drawing() -> None:

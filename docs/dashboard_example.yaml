@@ -33,6 +33,8 @@ views:
                 show_icon: true
           - type: markdown
             content: "**Magazynuj. Zarządzaj. Wykorzystuj.**  \nPrzepływy mocy na żywo, rekomendacje optymalizatora i oszczędności w jednym miejscu. EMS pracuje w trybie monitorowania: nie steruje żadnym urządzeniem."
+            grid_options:
+              columns: full
       - type: grid
         column_span: 3
         cards:
@@ -50,10 +52,16 @@ views:
               action: none
             hold_action:
               action: none
+            grid_options:
+              columns: full
           - type: markdown
             content: "Grubość wstęgi odpowiada mocy, a cząsteczki płyną od źródła do odbiorcy. **Autonomia domu** to część zużycia pokryta bez poboru z sieci, **autokonsumpcja PV** to część produkcji wykorzystana na miejscu."
+            grid_options:
+              columns: full
           - type: markdown
             content: "Wszystkie wartości są symulowane: system działa bez sprzętu."
+            grid_options:
+              columns: full
       - type: grid
         column_span: 1
         cards:
@@ -83,6 +91,8 @@ views:
               - type: trend-graph
                 hours_to_show: 24
             features_position: bottom
+            grid_options:
+              columns: full
           - type: tile
             entity: sensor.dom_simulation_house_consumption
             vertical: false
@@ -93,6 +103,8 @@ views:
               - type: trend-graph
                 hours_to_show: 24
             features_position: bottom
+            grid_options:
+              columns: full
           - type: tile
             entity: sensor.dom_simulation_grid_power
             vertical: false
@@ -103,6 +115,8 @@ views:
               - type: trend-graph
                 hours_to_show: 24
             features_position: bottom
+            grid_options:
+              columns: full
           - type: tile
             entity: sensor.dom_simulation_battery_power
             vertical: false
@@ -113,6 +127,8 @@ views:
               - type: trend-graph
                 hours_to_show: 24
             features_position: bottom
+            grid_options:
+              columns: full
           - type: tile
             entity: sensor.dom_simulation_ev_charging_power
             vertical: false
@@ -123,6 +139,8 @@ views:
               - type: trend-graph
                 hours_to_show: 24
             features_position: bottom
+            grid_options:
+              columns: full
       - type: grid
         column_span: 2
         cards:
@@ -132,6 +150,8 @@ views:
             icon: mdi:lightbulb-on-outline
           - type: markdown
             content: "{% set text = state_attr('sensor.dom_recommendation', 'explanation') %}\n### {{ text if text else 'Brak rekomendacji.' }}\n\nStrategia: **{{ state_translated('select.dom_strategy') }}**"
+            grid_options:
+              columns: full
           - type: tile
             entity: sensor.dom_recommendation
             vertical: false
@@ -139,7 +159,7 @@ views:
             icon: mdi:brain
             color: green
             grid_options:
-              columns: 6
+              columns: 12
           - type: tile
             entity: sensor.dom_safety_check
             vertical: false
@@ -147,7 +167,7 @@ views:
             icon: mdi:shield-check
             color: blue
             grid_options:
-              columns: 6
+              columns: 12
           - type: tile
             entity: sensor.dom_recommended_battery_power
             vertical: false
@@ -155,7 +175,7 @@ views:
             icon: mdi:battery-sync
             color: teal
             grid_options:
-              columns: 6
+              columns: 12
           - type: tile
             entity: select.dom_strategy
             name: Strategia
@@ -165,10 +185,12 @@ views:
               - type: select-options
             features_position: bottom
             grid_options:
-              columns: 6
+              columns: 12
           - type: markdown
             title: "Jak to czytać"
             content: "**Rekomendacja** to propozycja optymalizatora wraz z uzasadnieniem. **Kontrola bezpieczeństwa** to niezależny walidator, który może zmniejszyć albo odrzucić każdą komendę. Dodatnia moc magazynu oznacza ładowanie, ujemna rozładowanie. **EMS tylko monitoruje i rekomenduje:** nic nie jest wysyłane do urządzeń."
+            grid_options:
+              columns: full
           - type: entities
             title: "Ustawienia optymalizacji"
             entities:
@@ -178,6 +200,8 @@ views:
                 name: "Energia tania: ładuj z sieci poniżej ceny"
               - entity: number.dom_expensive_energy_price
                 name: "Energia droga: rozładowuj powyżej ceny"
+            grid_options:
+              columns: full
       - type: grid
         column_span: 2
         cards:
@@ -207,63 +231,89 @@ views:
             icon: mdi:cash
           - type: markdown
             content: "Sumy od uruchomienia symulacji."
+            grid_options:
+              columns: full
           - type: tile
             entity: sensor.dom_simulation_pv_energy
-            vertical: true
+            vertical: false
+            name: "Energia z PV"
+            icon: mdi:solar-power-variant
             grid_options:
-              columns: 4
+              columns: 12
           - type: tile
             entity: sensor.dom_simulation_house_energy
-            vertical: true
+            vertical: false
+            name: "Zużyta w domu"
+            icon: mdi:home-lightning-bolt-outline
             grid_options:
-              columns: 4
+              columns: 12
           - type: tile
             entity: sensor.dom_simulation_energy_bought_from_the_grid
-            vertical: true
+            vertical: false
+            name: "Kupiona z sieci"
+            icon: mdi:transmission-tower-import
             grid_options:
-              columns: 4
+              columns: 12
           - type: tile
             entity: sensor.dom_simulation_energy_sold_to_the_grid
-            vertical: true
+            vertical: false
+            name: "Oddana do sieci"
+            icon: mdi:transmission-tower-export
             grid_options:
-              columns: 4
+              columns: 12
           - type: tile
             entity: sensor.dom_simulation_pv_energy_used_on_site
-            vertical: true
+            vertical: false
+            name: "PV zużyte na miejscu"
+            icon: mdi:home-import-outline
             grid_options:
-              columns: 4
+              columns: 12
           - type: tile
             entity: sensor.dom_simulation_battery_charging_energy
-            vertical: true
+            vertical: false
+            name: "Ładowanie magazynu"
+            icon: mdi:battery-arrow-up
             grid_options:
-              columns: 4
+              columns: 12
           - type: tile
             entity: sensor.dom_simulation_battery_discharging_energy
-            vertical: true
+            vertical: false
+            name: "Rozładowanie magazynu"
+            icon: mdi:battery-arrow-down
             grid_options:
-              columns: 4
+              columns: 12
           - type: tile
             entity: sensor.dom_simulation_battery_losses
-            vertical: true
+            vertical: false
+            name: "Straty magazynu"
+            icon: mdi:fire
             grid_options:
-              columns: 4
+              columns: 12
           - type: tile
             entity: sensor.dom_simulation_ev_charging_energy
-            vertical: true
+            vertical: false
+            name: "Ładowanie EV"
+            icon: mdi:ev-station
             grid_options:
-              columns: 4
+              columns: 12
           - type: tile
             entity: sensor.dom_simulation_energy_cost
-            vertical: true
+            vertical: false
+            name: "Koszt energii"
+            icon: mdi:cash-minus
             grid_options:
-              columns: 4
+              columns: 12
           - type: tile
             entity: sensor.dom_simulation_savings
-            vertical: true
+            vertical: false
+            name: "Oszczędności"
+            icon: mdi:piggy-bank-outline
             grid_options:
-              columns: 4
+              columns: 12
           - type: tile
             entity: sensor.dom_simulation_simulation_status
-            vertical: true
+            vertical: false
+            name: "Status symulacji"
+            icon: mdi:information-outline
             grid_options:
-              columns: 4
+              columns: 12

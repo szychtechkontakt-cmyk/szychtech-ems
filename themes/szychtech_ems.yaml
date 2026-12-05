@@ -53,6 +53,22 @@ SzychTech:
   slider-color: "#10e88c"
   slider-bar-color: "rgba(255, 255, 255, 0.08)"
 
+  # Form fields (number boxes, selects) on the dark glass cards
+  input-fill-color: "rgba(255, 255, 255, 0.06)"
+  input-disabled-fill-color: "rgba(255, 255, 255, 0.03)"
+  input-ink-color: "#e0efe6"
+  input-label-ink-color: "#7d8f85"
+  input-idle-line-color: "rgba(16, 232, 140, 0.25)"
+  input-hover-line-color: "rgba(16, 232, 140, 0.55)"
+  input-dropdown-icon-color: "#7d8f85"
+  mdc-text-field-fill-color: "rgba(255, 255, 255, 0.06)"
+  mdc-text-field-ink-color: "#e0efe6"
+  mdc-text-field-label-ink-color: "#7d8f85"
+  mdc-select-fill-color: "rgba(255, 255, 255, 0.06)"
+  mdc-select-ink-color: "#e0efe6"
+  ha-color-form-background: "rgba(255, 255, 255, 0.06)"
+  ha-color-form-background-hover: "rgba(255, 255, 255, 0.09)"
+
   # Header and sidebar (applied when the theme is selected globally)
   app-header-background-color: "#04140d"
   app-header-text-color: "#e0efe6"
