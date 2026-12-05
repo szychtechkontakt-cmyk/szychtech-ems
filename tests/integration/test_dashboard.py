@@ -197,8 +197,10 @@ async def test_flow_pictures_are_served_without_login(
     hass_client_no_auth: ClientSessionGenerator,
     language: str,
 ) -> None:
-    client = await hass_client_no_auth()
+    # The integration depends on http, so setting it up starts the server; the
+    # test client can only be created afterwards.
     await _setup(hass, mode="simulation", options=dict(SIMULATION_DEFAULTS))
+    client = await hass_client_no_auth()
 
     response = await client.get(f"{dashboard.FRONTEND_URL}/flow_{language}.svg")
 
