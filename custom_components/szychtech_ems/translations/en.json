@@ -188,6 +188,11 @@
     }
   },
   "entity": {
+    "image": {
+      "flow_diagram": {
+        "name": "Energy flow diagram"
+      }
+    },
     "select": {
       "strategy": {
         "name": "Strategy",

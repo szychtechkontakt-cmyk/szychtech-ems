@@ -34,303 +34,28 @@ views:
           - type: markdown
             content: "**Magazynuj. Zarządzaj. Wykorzystuj.**  \nPrzepływy mocy na żywo, rekomendacje optymalizatora i oszczędności w jednym miejscu. EMS pracuje w trybie monitorowania: nie steruje żadnym urządzeniem."
       - type: grid
-        column_span: 2
+        column_span: 3
         cards:
           - type: heading
             heading: "Przepływ energii"
             heading_style: title
             icon: mdi:transmission-tower
-          - type: picture-elements
-            image: "/szychtech_ems/flow_pl.svg"
-            elements:
-              - type: conditional
-                conditions:
-                  - condition: numeric_state
-                    entity: sensor.dom_simulation_pv_power
-                    above: 50
-                elements:
-                  - type: image
-                    image: "/szychtech_ems/flow_pv.svg"
-                    style:
-                      left: "0%"
-                      top: "0%"
-                      width: "100%"
-                      height: "100%"
-                      transform: none
-                      pointer-events: none
-              - type: conditional
-                conditions:
-                  - condition: numeric_state
-                    entity: sensor.dom_simulation_grid_power
-                    above: 50
-                elements:
-                  - type: image
-                    image: "/szychtech_ems/flow_grid_in.svg"
-                    style:
-                      left: "0%"
-                      top: "0%"
-                      width: "100%"
-                      height: "100%"
-                      transform: none
-                      pointer-events: none
-              - type: conditional
-                conditions:
-                  - condition: numeric_state
-                    entity: sensor.dom_simulation_grid_power
-                    below: -50
-                elements:
-                  - type: image
-                    image: "/szychtech_ems/flow_grid_out.svg"
-                    style:
-                      left: "0%"
-                      top: "0%"
-                      width: "100%"
-                      height: "100%"
-                      transform: none
-                      pointer-events: none
-              - type: conditional
-                conditions:
-                  - condition: numeric_state
-                    entity: sensor.dom_simulation_ev_charging_power
-                    above: 50
-                elements:
-                  - type: image
-                    image: "/szychtech_ems/flow_ev.svg"
-                    style:
-                      left: "0%"
-                      top: "0%"
-                      width: "100%"
-                      height: "100%"
-                      transform: none
-                      pointer-events: none
-              - type: conditional
-                conditions:
-                  - condition: numeric_state
-                    entity: sensor.dom_simulation_battery_power
-                    above: 50
-                elements:
-                  - type: image
-                    image: "/szychtech_ems/flow_battery_in.svg"
-                    style:
-                      left: "0%"
-                      top: "0%"
-                      width: "100%"
-                      height: "100%"
-                      transform: none
-                      pointer-events: none
-              - type: conditional
-                conditions:
-                  - condition: numeric_state
-                    entity: sensor.dom_simulation_battery_power
-                    below: -50
-                elements:
-                  - type: image
-                    image: "/szychtech_ems/flow_battery_out.svg"
-                    style:
-                      left: "0%"
-                      top: "0%"
-                      width: "100%"
-                      height: "100%"
-                      transform: none
-                      pointer-events: none
-              - type: state-label
-                entity: sensor.dom_simulation_pv_power
-                style:
-                  left: "58.75%"
-                  top: "18.21%"
-                  transform: "translate(0, -50%)"
-                  font-size: "clamp(10px, 2vw, 18px)"
-                  font-weight: "600"
-                  color: "var(--primary-text-color)"
-                  text-shadow: "0 0 10px rgba(4, 20, 13, 0.95)"
-                  white-space: nowrap
-                  pointer-events: none
-                prefix: "Produkcja · "
-              - type: state-label
-                entity: sensor.dom_simulation_house_consumption
-                style:
-                  left: "50.00%"
-                  top: "61.43%"
-                  transform: "translate(-50%, -50%)"
-                  font-size: "clamp(10px, 2vw, 18px)"
-                  font-weight: "600"
-                  color: "var(--primary-text-color)"
-                  text-shadow: "0 0 10px rgba(4, 20, 13, 0.95)"
-                  white-space: nowrap
-                  pointer-events: none
-              - type: conditional
-                conditions:
-                  - condition: numeric_state
-                    entity: sensor.dom_simulation_grid_power
-                    above: 50
-                elements:
-                  - type: state-label
-                    entity: sensor.dom_simulation_grid_import
-                    style:
-                      left: "14.00%"
-                      top: "71.43%"
-                      transform: "translate(-50%, -50%)"
-                      font-size: "clamp(10px, 2vw, 18px)"
-                      font-weight: "600"
-                      color: "var(--primary-text-color)"
-                      text-shadow: "0 0 10px rgba(4, 20, 13, 0.95)"
-                      white-space: nowrap
-                      pointer-events: none
-                    prefix: "Pobór · "
-              - type: conditional
-                conditions:
-                  - condition: numeric_state
-                    entity: sensor.dom_simulation_grid_power
-                    below: -50
-                elements:
-                  - type: state-label
-                    entity: sensor.dom_simulation_grid_export
-                    style:
-                      left: "14.00%"
-                      top: "71.43%"
-                      transform: "translate(-50%, -50%)"
-                      font-size: "clamp(10px, 2vw, 18px)"
-                      font-weight: "600"
-                      color: "var(--primary-text-color)"
-                      text-shadow: "0 0 10px rgba(4, 20, 13, 0.95)"
-                      white-space: nowrap
-                      pointer-events: none
-                    prefix: "Oddawanie · "
-              - type: conditional
-                conditions:
-                  - condition: numeric_state
-                    entity: sensor.dom_simulation_grid_power
-                    above: -50.05
-                    below: 50.05
-                elements:
-                  - type: state-label
-                    entity: sensor.dom_simulation_grid_power
-                    style:
-                      left: "14.00%"
-                      top: "71.43%"
-                      transform: "translate(-50%, -50%)"
-                      font-size: "clamp(10px, 2vw, 18px)"
-                      font-weight: "600"
-                      color: "var(--primary-text-color)"
-                      text-shadow: "0 0 10px rgba(4, 20, 13, 0.95)"
-                      white-space: nowrap
-                      pointer-events: none
-                    prefix: "Bez przepływu · "
-              - type: conditional
-                conditions:
-                  - condition: numeric_state
-                    entity: sensor.dom_simulation_ev_charging_power
-                    above: 50
-                elements:
-                  - type: state-label
-                    entity: sensor.dom_simulation_ev_charging_power
-                    style:
-                      left: "86.00%"
-                      top: "71.43%"
-                      transform: "translate(-50%, -50%)"
-                      font-size: "clamp(10px, 2vw, 18px)"
-                      font-weight: "600"
-                      color: "var(--primary-text-color)"
-                      text-shadow: "0 0 10px rgba(4, 20, 13, 0.95)"
-                      white-space: nowrap
-                      pointer-events: none
-                    prefix: "Ładowanie · "
-              - type: conditional
-                conditions:
-                  - condition: numeric_state
-                    entity: sensor.dom_simulation_ev_charging_power
-                    below: 50.05
-                elements:
-                  - type: state-label
-                    entity: sensor.dom_simulation_ev_charging_power
-                    style:
-                      left: "86.00%"
-                      top: "71.43%"
-                      transform: "translate(-50%, -50%)"
-                      font-size: "clamp(10px, 2vw, 18px)"
-                      font-weight: "600"
-                      color: "var(--primary-text-color)"
-                      text-shadow: "0 0 10px rgba(4, 20, 13, 0.95)"
-                      white-space: nowrap
-                      pointer-events: none
-                    prefix: "Nie ładuje · "
-              - type: conditional
-                conditions:
-                  - condition: numeric_state
-                    entity: sensor.dom_simulation_battery_power
-                    above: 50
-                elements:
-                  - type: state-label
-                    entity: sensor.dom_simulation_battery_charging_power
-                    style:
-                      left: "58.75%"
-                      top: "89.29%"
-                      transform: "translate(0, -50%)"
-                      font-size: "clamp(10px, 2vw, 18px)"
-                      font-weight: "600"
-                      color: "var(--primary-text-color)"
-                      text-shadow: "0 0 10px rgba(4, 20, 13, 0.95)"
-                      white-space: nowrap
-                      pointer-events: none
-                    prefix: "Ładowanie · "
-              - type: conditional
-                conditions:
-                  - condition: numeric_state
-                    entity: sensor.dom_simulation_battery_power
-                    below: -50
-                elements:
-                  - type: state-label
-                    entity: sensor.dom_simulation_battery_discharging_power
-                    style:
-                      left: "58.75%"
-                      top: "89.29%"
-                      transform: "translate(0, -50%)"
-                      font-size: "clamp(10px, 2vw, 18px)"
-                      font-weight: "600"
-                      color: "var(--primary-text-color)"
-                      text-shadow: "0 0 10px rgba(4, 20, 13, 0.95)"
-                      white-space: nowrap
-                      pointer-events: none
-                    prefix: "Rozładowanie · "
-              - type: conditional
-                conditions:
-                  - condition: numeric_state
-                    entity: sensor.dom_simulation_battery_power
-                    above: -50.05
-                    below: 50.05
-                elements:
-                  - type: state-label
-                    entity: sensor.dom_simulation_battery_power
-                    style:
-                      left: "58.75%"
-                      top: "89.29%"
-                      transform: "translate(0, -50%)"
-                      font-size: "clamp(10px, 2vw, 18px)"
-                      font-weight: "600"
-                      color: "var(--primary-text-color)"
-                      text-shadow: "0 0 10px rgba(4, 20, 13, 0.95)"
-                      white-space: nowrap
-                      pointer-events: none
-                    prefix: "Spoczynek · "
-              - type: state-label
-                entity: sensor.dom_simulation_battery_charge
-                style:
-                  left: "58.75%"
-                  top: "93.93%"
-                  transform: "translate(0, -50%)"
-                  font-size: "clamp(10px, 2vw, 18px)"
-                  font-weight: "600"
-                  color: "var(--primary-text-color)"
-                  text-shadow: "0 0 10px rgba(4, 20, 13, 0.95)"
-                  white-space: nowrap
-                  pointer-events: none
-                prefix: "Naładowanie · "
+          - type: picture-entity
+            entity: image.dom_energy_flow_diagram
+            show_name: false
+            show_state: false
+            fit_mode: contain
+            aspect_ratio: "1000:700"
+            tap_action:
+              action: none
+            hold_action:
+              action: none
           - type: markdown
-            content: "Animowane strzałki pokazują, dokąd płynie energia. Pojawiają się tylko przy mocy powyżej 50 W, a kolor wskazuje źródło."
+            content: "Grubość wstęgi odpowiada mocy, a cząsteczki płyną od źródła do odbiorcy. **Autonomia domu** to część zużycia pokryta bez poboru z sieci, **autokonsumpcja PV** to część produkcji wykorzystana na miejscu."
           - type: markdown
             content: "Wszystkie wartości są symulowane: system działa bez sprzętu."
       - type: grid
-        column_span: 2
+        column_span: 1
         cards:
           - type: heading
             heading: "Najważniejsze wartości"
@@ -348,8 +73,6 @@ views:
               red: 0
               yellow: 20
               green: 50
-            grid_options:
-              columns: 6
           - type: tile
             entity: sensor.dom_simulation_pv_power
             vertical: false
@@ -360,8 +83,6 @@ views:
               - type: trend-graph
                 hours_to_show: 24
             features_position: bottom
-            grid_options:
-              columns: 6
           - type: tile
             entity: sensor.dom_simulation_house_consumption
             vertical: false
@@ -372,8 +93,6 @@ views:
               - type: trend-graph
                 hours_to_show: 24
             features_position: bottom
-            grid_options:
-              columns: 6
           - type: tile
             entity: sensor.dom_simulation_grid_power
             vertical: false
@@ -384,8 +103,6 @@ views:
               - type: trend-graph
                 hours_to_show: 24
             features_position: bottom
-            grid_options:
-              columns: 6
           - type: tile
             entity: sensor.dom_simulation_battery_power
             vertical: false
@@ -396,8 +113,6 @@ views:
               - type: trend-graph
                 hours_to_show: 24
             features_position: bottom
-            grid_options:
-              columns: 6
           - type: tile
             entity: sensor.dom_simulation_ev_charging_power
             vertical: false
@@ -408,8 +123,6 @@ views:
               - type: trend-graph
                 hours_to_show: 24
             features_position: bottom
-            grid_options:
-              columns: 6
       - type: grid
         column_span: 2
         cards:

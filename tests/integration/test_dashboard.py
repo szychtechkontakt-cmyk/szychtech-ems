@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import xml.etree.ElementTree as ET
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,7 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -196,22 +198,97 @@ async def test_flow_sensor_goes_unknown_when_data_is_out_of_date(
     assert state.state == "unknown"  # a dead sensor is never shown as current
 
 
-@pytest.mark.parametrize("language", dashboard.LANGUAGES)
-async def test_flow_pictures_are_served_without_login(
+def _flow_entity(hass: HomeAssistant, entry: MockConfigEntry) -> str:
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "image", DOMAIN, f"{entry.entry_id}_flow_diagram"
+    )
+    assert entity_id is not None
+    return entity_id
+
+
+async def _picture(
     hass: HomeAssistant,
-    hass_client_no_auth: ClientSessionGenerator,
-    language: str,
-) -> None:
-    # The integration depends on http, so setting it up starts the server; the
-    # test client can only be created afterwards.
-    await _setup(hass, mode="simulation", options=dict(SIMULATION_DEFAULTS))
-    client = await hass_client_no_auth()
-
-    response = await client.get(f"{dashboard.FRONTEND_URL}/flow_{language}.svg")
-
+    client_factory: ClientSessionGenerator,
+    entry: MockConfigEntry,
+) -> str:
+    """The flow diagram as the dashboard would load it."""
+    state = hass.states.get(_flow_entity(hass, entry))
+    assert state is not None
+    client = await client_factory()
+    response = await client.get(state.attributes["entity_picture"])
     assert response.status == 200
     assert "svg" in response.headers["Content-Type"]
-    assert "<svg" in await response.text()
+    svg = await response.text()
+    ET.fromstring(svg)  # well-formed
+    return svg
+
+
+@pytest.mark.parametrize(
+    ("language", "title", "simulation_badge"),
+    [("pl", "PRZEPŁYW ENERGII", "SYMULACJA"), ("en", "ENERGY FLOW", "SIMULATION")],
+)
+async def test_flow_diagram_is_served_with_live_simulated_values(
+    hass: HomeAssistant,
+    hass_client_no_auth: ClientSessionGenerator,
+    freezer: FrozenDateTimeFactory,
+    language: str,
+    title: str,
+    simulation_badge: str,
+) -> None:
+    await hass.config.async_update(language=language)
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2026-06-21 13:00:00+00:00")
+    entry = await _setup(hass, mode="simulation", options=dict(SIMULATION_DEFAULTS))
+    # The picture is served by the http server, started with the integration.
+    svg = await _picture(hass, hass_client_no_auth, entry)
+
+    assert title in svg
+    assert simulation_badge in svg
+    assert "kW" in svg  # noon: PV produces several kW
+    assert "<animateMotion" in svg  # energy flows, particles move
+    assert "<script" not in svg
+
+
+async def test_flow_diagram_follows_the_real_sensors(
+    hass: HomeAssistant, hass_client_no_auth: ClientSessionGenerator
+) -> None:
+    await hass.config.async_update(language="pl")
+    _set_real_states(hass)
+    entry = await _setup(hass, mode="ha_entities", options=REAL_OPTIONS)
+    entity_id = _flow_entity(hass, entry)
+    before = hass.states.get(entity_id)
+    assert before is not None
+
+    svg = await _picture(hass, hass_client_no_auth, entry)
+    assert "4,20 kW" in svg  # 4.2 kW from the sensor
+    assert "Oddawanie 2,90 kW" in svg  # meter reports export as positive
+    assert "SYMULACJA" not in svg  # real data is never marked simulated
+
+    hass.states.async_set("sensor.inverter_pv", "2", {ATTR_UNIT_OF_MEASUREMENT: "kW"})
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+    after = hass.states.get(entity_id)
+    assert after is not None
+    assert after.state != before.state  # new picture timestamp: dashboard reloads
+    assert "2,00 kW" in await _picture(hass, hass_client_no_auth, entry)
+
+
+async def test_flow_diagram_never_shows_a_dead_sensor(
+    hass: HomeAssistant, hass_client_no_auth: ClientSessionGenerator
+) -> None:
+    await hass.config.async_update(language="pl")
+    _set_real_states(hass)
+    entry = await _setup(hass, mode="ha_entities", options=REAL_OPTIONS)
+    assert "FOTOWOLTAIKA" in await _picture(hass, hass_client_no_auth, entry)
+
+    hass.states.async_set("sensor.inverter_pv", "unavailable")
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+    svg = await _picture(hass, hass_client_no_auth, entry)
+    assert "FOTOWOLTAIKA" not in svg  # no stale value pretends to be current
+    assert "NA ŻYWO" in svg
 
 
 # --- export_dashboard service ---------------------------------------------

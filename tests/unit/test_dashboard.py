@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import dashboard
+import flow_svg
 import pytest
 import yaml
 
@@ -16,6 +17,7 @@ import const
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 INTEGRATION = REPO_ROOT / "custom_components" / "szychtech_ems"
+THEME_FILE = REPO_ROOT / "themes" / "szychtech_ems.yaml"
 NAMES = dashboard.load_names(INTEGRATION / "strings.json")
 
 SIM_DEFAULT: dict[str, Any] = {}
@@ -37,7 +39,19 @@ def ids(
     )
 
 
-# --- naming ------------------------------------------------------------------------
+def build(
+    *, simulation: bool = True, language: str = "pl", **options: Any
+) -> dict[str, Any]:
+    return dashboard.build_dashboard(
+        ids(simulation=simulation, **options), simulation=simulation, language=language
+    )
+
+
+def all_cards(result: dict[str, Any]) -> list[dict[str, Any]]:
+    return [c for s in result["views"][0]["sections"] for c in s["cards"]]
+
+
+# --- naming ----------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -59,6 +73,7 @@ def test_slugify(text: str, slug: str) -> None:
 def test_known_entity_ids_match_the_integration() -> None:
     """These ids are asserted against real Home Assistant in CI as well."""
     e = ids()
+    assert e["flow_diagram"] == "image.dom_energy_flow_diagram"
     assert e["pv_power"] == "sensor.dom_simulation_pv_power"
     assert e["load_power"] == "sensor.dom_simulation_house_consumption"
     assert e["battery_soc"] == "sensor.dom_simulation_battery_charge"
@@ -85,7 +100,7 @@ def test_every_key_has_an_english_name_for_its_platform() -> None:
         assert ids(simulation=simulation, **options)
 
 
-# --- which entities exist ------------------------------------------------------------
+# --- which entities exist --------------------------------------------------------
 
 
 def test_simulation_without_battery_and_ev_drops_their_entities() -> None:
@@ -103,6 +118,7 @@ def test_simulation_without_battery_and_ev_drops_their_entities() -> None:
         assert gone not in e
     assert "pv_power" in e
     assert "savings" in e
+    assert "flow_diagram" in e  # the diagram adapts to what exists
 
 
 def test_entities_mode_follows_the_configured_sensors() -> None:
@@ -118,21 +134,13 @@ def test_entities_mode_follows_the_configured_sensors() -> None:
         load_power_entity="sensor.b",
         battery_capacity_kwh=0,
     )
-    assert {"pv_power", "load_power"} <= minimal.keys()
-    assert (
-        not {"grid_power", "battery_power", "ev_power", "battery_soc"} & minimal.keys()
+    assert {"pv_power", "load_power", "flow_diagram"} <= minimal.keys()
+    assert not {"grid_power", "battery_power", "ev_power", "battery_soc"} & (
+        minimal.keys()
     )
 
 
-# --- dashboard structure -------------------------------------------------------------
-
-
-def build(
-    *, simulation: bool = True, language: str = "pl", **options: Any
-) -> dict[str, Any]:
-    return dashboard.build_dashboard(
-        ids(simulation=simulation, **options), simulation=simulation, language=language
-    )
+# --- dashboard structure ---------------------------------------------------------
 
 
 @pytest.mark.parametrize("language", dashboard.LANGUAGES)
@@ -160,16 +168,32 @@ def test_only_existing_entities_are_referenced(
     assert f"state_attr('{entities['recommendation']}', 'explanation')" in text
 
 
-def test_dashboard_is_a_sections_view_with_a_flow_picture() -> None:
+def test_dashboard_is_a_sections_view_with_the_flow_image() -> None:
     result = build()
     view = result["views"][0]
     assert view["type"] == "sections"
-    cards = [c for s in view["sections"] for c in s["cards"]]
-    picture = next(c for c in cards if c["type"] == "picture-elements")
-    assert picture["image"] == "/szychtech_ems/flow_pl.svg"
+    cards = all_cards(result)
+    picture = next(c for c in cards if c["type"] == "picture-entity")
+    assert picture["entity"] == "image.dom_energy_flow_diagram"
+    assert picture["fit_mode"] == "contain"  # never cropped
+    assert picture["show_name"] is False
+    assert picture["show_state"] is False
+    assert picture["aspect_ratio"] == f"{flow_svg.WIDTH}:{flow_svg.HEIGHT}"
     assert any(c["type"] == "gauge" for c in cards)
     assert any(c["type"] == "history-graph" for c in cards)
     assert result["title"].endswith("(symulacja)")
+
+
+def test_the_diagram_gets_the_widest_section() -> None:
+    sections = build()["views"][0]["sections"]
+    flow = next(
+        s for s in sections if any(c["type"] == "picture-entity" for c in s["cards"])
+    )
+    assert flow["column_span"] == 3  # large captions, nothing cramped
+
+
+def test_aspect_ratio_constant_matches_the_drawing() -> None:
+    assert f"{flow_svg.WIDTH}:{flow_svg.HEIGHT}" == dashboard.FLOW_ASPECT_RATIO
 
 
 def test_simulation_marks_values_as_simulated_and_real_mode_does_not() -> None:
@@ -180,29 +204,62 @@ def test_simulation_marks_values_as_simulated_and_real_mode_does_not() -> None:
     assert "simulation" not in real  # no simulation entities in real mode
 
 
-def test_picture_has_arrows_with_thresholds_for_both_directions() -> None:
-    cards = [c for s in build()["views"][0]["sections"] for c in s["cards"]]
-    picture = next(c for c in cards if c["type"] == "picture-elements")
-    arrows = [e for e in picture["elements"] if e["type"] == "conditional"]
-    conditions = [a["conditions"][0] for a in arrows]
-    assert any(c.get("above") == 50 for c in conditions)  # import / charge
-    assert any(c.get("below") == -50 for c in conditions)  # export / discharge
-    assert all(c["condition"] == "numeric_state" for c in conditions)
-
-
 def test_unknown_language_falls_back_to_english() -> None:
     assert build(language="de")["views"][0]["title"] == "Energy flow"
 
 
-def test_flow_pictures_exist_for_every_language() -> None:
-    for language in dashboard.LANGUAGES:
-        svg = INTEGRATION / "frontend" / f"flow_{language}.svg"
-        text = svg.read_text(encoding="utf-8")
-        assert text.startswith("<?xml")
-        assert "<script" not in text  # a static picture, never code
+def test_header_shows_status_badges() -> None:
+    heading = all_cards(build())[0]
+    assert heading["type"] == "heading"
+    shown = {b["entity"] for b in heading["badges"]}
+    assert {"sensor.dom_status", "sensor.dom_operating_mode"} <= shown
 
 
-# --- YAML --------------------------------------------------------------------------
+def test_key_values_have_trend_graphs_and_clear_names() -> None:
+    tiles = [c for c in all_cards(build()) if c["type"] == "tile"]
+    trends = [
+        t for t in tiles if t.get("features", [{}])[0].get("type") == "trend-graph"
+    ]
+    names = {t["name"] for t in trends}
+    assert "Produkcja PV" in names
+    assert "Zużycie domu" in names
+    assert any("pobór" in n and "oddawanie" in n for n in names)  # sign explained
+    assert any("ładowanie" in n and "rozładowanie" in n for n in names)
+
+
+def test_dashboard_explains_itself() -> None:
+    result = build()
+    markdown = [c["content"] for c in all_cards(result) if c["type"] == "markdown"]
+    text = "\n".join(markdown)
+    assert "Jak to czytać" in json.dumps(result, ensure_ascii=False)
+    assert "nie steruje" in text or "nic nie jest wysyłane" in text
+    assert "Autonomia domu" in text  # the figures of the diagram are explained
+    assert "autokonsumpcja PV" in text
+
+
+def test_settings_have_descriptive_names() -> None:
+    entities_card = next(c for c in all_cards(build()) if c["type"] == "entities")
+    names = [row["name"] for row in entities_card["entities"]]
+    assert any("Rezerwa" in n for n in names)
+    assert all(len(n) > 15 for n in names)  # sentences, not bare labels
+
+
+# --- theme -----------------------------------------------------------------------
+
+
+def test_theme_matches_the_site_palette_and_the_dashboard_selects_it() -> None:
+    theme = yaml.safe_load(THEME_FILE.read_text(encoding="utf-8"))
+    assert list(theme) == [dashboard.THEME_NAME]
+    values = theme[dashboard.THEME_NAME]
+    assert values["primary-color"] == "#10e88c"  # neon green of szychtech.pl
+    assert values["primary-background-color"] == "#04140d"
+    assert values["ha-card-border-radius"] == "28px"
+    assert "blur" in values["ha-card-backdrop-filter"]
+    assert all(isinstance(v, str) for v in values.values())
+    assert build()["views"][0]["theme"] == dashboard.THEME_NAME
+
+
+# --- YAML ------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("language", dashboard.LANGUAGES)
@@ -233,7 +290,7 @@ def test_yaml_emitter_rejects_nested_lists() -> None:
         dashboard.to_yaml({"a": [[1]]})
 
 
-# --- repository consistency ----------------------------------------------------------
+# --- repository consistency ------------------------------------------------------
 
 
 def test_option_names_match_const() -> None:
@@ -248,13 +305,10 @@ def test_option_names_match_const() -> None:
         const.CONF_EV_POWER_ENTITY,
     }
     assert set(dashboard.OPT_ENTITY_TO_FLOW) == expected
-    assert (
-        const.SIMULATION_DEFAULTS[const.CONF_BATTERY_CAPACITY_KWH]
-        == dashboard.DEFAULT_BATTERY_KWH
-    )
-    assert (
-        const.SIMULATION_DEFAULTS[const.CONF_EV_CHARGER_KW] == dashboard.DEFAULT_EV_KW
-    )
+    battery_default = const.SIMULATION_DEFAULTS[const.CONF_BATTERY_CAPACITY_KWH]
+    assert battery_default == dashboard.DEFAULT_BATTERY_KWH
+    ev_default = const.SIMULATION_DEFAULTS[const.CONF_EV_CHARGER_KW]
+    assert ev_default == dashboard.DEFAULT_EV_KW
 
 
 def _script() -> Any:
@@ -323,12 +377,13 @@ def test_script_defaults_without_a_config_dir(tmp_path: Path) -> None:
     assert re.search(r"^views:", out.read_text(encoding="utf-8"), re.MULTILINE)
 
 
-# --- entity registry (exact ids, any Home Assistant language) -------------------------
+# --- entity registry (exact ids, any Home Assistant language) --------------------
 
 ENTRY_ID = "01HXYZENTRY"
 # Ids as a Polish Home Assistant really created them (taken from a dev instance).
 POLISH_REGISTRY = [
     (f"{ENTRY_ID}_status", "sensor.szychtech_ems_status"),
+    (f"{ENTRY_ID}_flow_diagram", "image.szychtech_ems_diagram_przeplywu_energii"),
     (f"{ENTRY_ID}_recommendation", "sensor.szychtech_ems_rekomendacja"),
     (f"{ENTRY_ID}_safety_check", "sensor.szychtech_ems_kontrola_bezpieczenstwa"),
     (f"{ENTRY_ID}_strategy", "select.szychtech_ems_strategia"),
@@ -360,6 +415,7 @@ POLISH_REGISTRY = [
 def test_ids_from_registry_maps_keys_to_the_real_ids() -> None:
     mapping = dashboard.ids_from_registry(ENTRY_ID, POLISH_REGISTRY)
     assert mapping["pv_power"] == "sensor.szychtech_ems_symulacja_moc_pv"
+    assert mapping["flow_diagram"] == "image.szychtech_ems_diagram_przeplywu_energii"
     assert mapping["status"] == "sensor.szychtech_ems_status"
     assert mapping["simulation_status"].endswith("status_symulacji")
     assert mapping["strategy"] == "select.szychtech_ems_strategia"
@@ -372,10 +428,11 @@ def test_dashboard_from_a_polish_registry_references_only_those_ids() -> None:
     referenced = dashboard.collect_entities(result)
     assert referenced
     assert referenced <= set(mapping.values())
+    assert "image.szychtech_ems_diagram_przeplywu_energii" in referenced
     # The name based fallback would have guessed English ids that do not exist.
     guessed = ids("SzychTech EMS")
     assert guessed["pv_power"] not in referenced
-    assert guessed["recommendation"] not in referenced
+    assert guessed["flow_diagram"] not in referenced
 
 
 def test_language_for() -> None:
@@ -415,148 +472,5 @@ def test_script_prefers_the_entity_registry(tmp_path: Path) -> None:
     assert _script().main(["--config", str(tmp_path), "--out", str(out)]) == 0
     text = out.read_text(encoding="utf-8")
     assert "sensor.szychtech_ems_symulacja_moc_pv" in text
+    assert "image.szychtech_ems_diagram_przeplywu_energii" in text
     assert "sensor.szychtech_ems_simulation_pv_power" not in text
-
-
-# --- look and clarity ---------------------------------------------------------
-
-THEME_FILE = REPO_ROOT / "themes" / "szychtech_ems.yaml"
-FRONTEND = INTEGRATION / "frontend"
-
-
-def _all_cards(result: dict[str, Any]) -> list[dict[str, Any]]:
-    return [c for s in result["views"][0]["sections"] for c in s["cards"]]
-
-
-def _picture_elements(result: dict[str, Any]) -> list[dict[str, Any]]:
-    picture = next(c for c in _all_cards(result) if c["type"] == "picture-elements")
-    elements: list[dict[str, Any]] = picture["elements"]
-    return elements
-
-
-def test_theme_matches_the_site_palette_and_the_dashboard_selects_it() -> None:
-    theme = yaml.safe_load(THEME_FILE.read_text(encoding="utf-8"))
-    assert list(theme) == [dashboard.THEME_NAME]
-    values = theme[dashboard.THEME_NAME]
-    assert values["primary-color"] == "#10e88c"  # neon green of szychtech.pl
-    assert values["primary-background-color"] == "#04140d"
-    assert values["ha-card-border-radius"] == "28px"
-    assert "blur" in values["ha-card-backdrop-filter"]
-    assert all(isinstance(v, str) for v in values.values())
-    assert build()["views"][0]["theme"] == dashboard.THEME_NAME
-
-
-@pytest.mark.parametrize("language", dashboard.LANGUAGES)
-def test_every_overlay_and_picture_exists(language: str) -> None:
-    result = build(language=language)
-    images = {
-        e["image"]
-        for el in _picture_elements(result)
-        if el["type"] == "conditional"
-        for e in el["elements"]
-        if e["type"] == "image"
-    }
-    images.add(f"{dashboard.FRONTEND_URL}/flow_{language}.svg")
-    assert len(images) == 7  # base + 6 flows
-    for image in images:
-        path = FRONTEND / image.rsplit("/", 1)[1]
-        assert path.is_file(), path
-        svg = path.read_text(encoding="utf-8")
-        assert 'viewBox="0 0 800 560"' in svg
-        assert "<script" not in svg
-
-
-def test_overlays_are_animated_and_match_the_base_canvas() -> None:
-    for name in (
-        "pv",
-        "grid_in",
-        "grid_out",
-        "ev",
-        "battery_in",
-        "battery_out",
-    ):
-        svg = (FRONTEND / f"flow_{name}.svg").read_text(encoding="utf-8")
-        assert "stroke-dashoffset" in svg
-        assert 'repeatCount="indefinite"' in svg
-
-
-def test_flow_labels_say_what_is_happening() -> None:
-    """Labels carry words (import, discharging ...), not just numbers."""
-    text = json.dumps(build(), ensure_ascii=False)
-    for word in ("Pobór", "Oddawanie", "Ładowanie", "Rozładowanie", "Produkcja"):
-        assert word in text
-    english = json.dumps(build(language="en"), ensure_ascii=False)
-    for word in ("Import", "Export", "Charging", "Discharging", "Production"):
-        assert word in english
-
-
-def _holds(condition: dict[str, Any], value: float) -> bool:
-    """Home Assistant's numeric_state: above and below are strict."""
-    above, below = condition.get("above"), condition.get("below")
-    return (above is None or value > above) and (below is None or value < below)
-
-
-def _labels_for(source: str) -> list[dict[str, Any]]:
-    """Conditional labels switched by the sensor ending with ``source``."""
-    return [
-        el
-        for el in _picture_elements(build())
-        if el["type"] == "conditional"
-        and el["elements"][0]["type"] == "state-label"
-        and el["conditions"][0]["entity"].endswith(source)
-    ]
-
-
-@pytest.mark.parametrize(
-    ("source", "count"),
-    [
-        ("simulation_battery_power", 3),
-        ("simulation_grid_power", 3),
-        ("ev_charging_power", 2),
-    ],
-)
-def test_exactly_one_label_is_visible_at_any_power(source: str, count: int) -> None:
-    """No gaps (label vanishing at +-50 W) and no overlaps (two labels)."""
-    labels = _labels_for(source)
-    assert len(labels) == count
-    # Sensor values are rounded to 0.1 W: check the whole range on that grid,
-    # which includes the thresholds themselves.
-    for tenths in range(-60000, 60001, 1):
-        power = tenths / 10
-        visible = sum(_holds(el["conditions"][0], power) for el in labels)
-        assert visible == 1, power
-
-
-def test_key_values_have_trend_graphs_and_clear_names() -> None:
-    tiles = [c for c in _all_cards(build()) if c["type"] == "tile"]
-    trends = [
-        t for t in tiles if t.get("features", [{}])[0].get("type") == "trend-graph"
-    ]
-    names = {t["name"] for t in trends}
-    assert "Produkcja PV" in names
-    assert "Zużycie domu" in names
-    assert any("pobór" in n and "oddawanie" in n for n in names)  # sign explained
-    assert any("ładowanie" in n and "rozładowanie" in n for n in names)
-
-
-def test_dashboard_explains_itself() -> None:
-    result = build()
-    markdown = [c["content"] for c in _all_cards(result) if c["type"] == "markdown"]
-    text = "\n".join(markdown)
-    assert "Jak to czytać" in json.dumps(result, ensure_ascii=False)
-    assert "nie steruje" in text or "nic nie jest wysyłane" in text
-    assert "50 W" in text  # the arrow threshold is explained
-
-
-def test_settings_have_descriptive_names() -> None:
-    entities_card = next(c for c in _all_cards(build()) if c["type"] == "entities")
-    names = [row["name"] for row in entities_card["entities"]]
-    assert any("Rezerwa" in n for n in names)
-    assert all(len(n) > 15 for n in names)  # sentences, not bare labels
-
-
-def test_header_shows_status_badges() -> None:
-    heading = _all_cards(build())[0]
-    assert heading["type"] == "heading"
-    shown = {b["entity"] for b in heading["badges"]}
-    assert {"sensor.dom_status", "sensor.dom_operating_mode"} <= shown

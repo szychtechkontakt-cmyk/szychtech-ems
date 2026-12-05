@@ -13,14 +13,21 @@ home batteries, households and EV charging.
 ## Energy flow dashboard
 
 The dashboard is built from **native Home Assistant cards only**
-(picture-elements, tile with trend graph, gauge, history graph, markdown) and
-styled like [szychtech.pl](https://szychtech.pl) through the **SzychTech**
-theme: deep green, neon accent, glass cards.
+(picture, tile with trend graph, gauge, history graph, markdown) and styled
+like [szychtech.pl](https://szychtech.pl) through the **SzychTech** theme:
+deep green, neon accent, glass cards.
 
-- **Flow diagram** with glass nodes (PV, grid, house, EV, storage). Animated
-  glowing flows appear only where energy really flows, in the right
-  direction and colour (above 50 W). Labels say what is happening in words,
-  for example "Discharging · 500 W" or "Export · 2 900 W".
+- **Energy flow diagram** in Sankey style, provided by the integration as the
+  image entity "Energy flow diagram". Sources (PV, grid, storage discharging)
+  on the left flow to consumers (house, EV, storage charging, grid export) on
+  the right; the **thickness of each ribbon is the power** it carries and
+  particles move along it. Every card shows its power in kW, in words what it
+  is doing ("Discharging", "Not charging", "Export") and the key figures
+  (home autonomy, PV self-use, grid balance). The picture is drawn as one SVG
+  with all captions inside, so it scales as a whole and no text is ever
+  clipped; every text is fitted to its card (checked by tests with the
+  widest numbers and longest captions, in Polish and English). Readings that
+  are missing or out of date are left out instead of being drawn as current.
 - **Key values** as tiles with 24 hour trend lines, storage charge gauge.
 - **EMS recommendation** with its explanation, the independent safety check,
   strategy selector and settings with descriptive names, plus a short

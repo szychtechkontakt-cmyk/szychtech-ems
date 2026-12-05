@@ -4,12 +4,12 @@ Standard library only and no relative imports, so the same module is used by
 the Home Assistant integration (``export_dashboard`` service), the developer
 script ``scripts/make_dashboard.py`` and the unit tests.
 
-The dashboard contains only built-in cards (picture-elements, tile with a
-trend graph, gauge, history-graph, markdown, entities, heading). The diagram
-is a static SVG plus small animated SVG overlays served by the integration
-(``/szychtech_ems/flow_*.svg``); an overlay is shown only while its flow is
-active. The look follows szychtech.pl through the ``SzychTech`` theme
-(``themes/szychtech_ems.yaml``), which the view selects for itself.
+The dashboard contains only built-in cards (picture-entity, tile with a trend
+graph, gauge, history-graph, markdown, entities, heading). The energy flow
+itself is the integration's image entity: a Sankey style SVG drawn on the
+fly (see ``flow_svg.py``), so every caption scales with the picture and
+nothing is clipped. The look follows szychtech.pl through the ``SzychTech``
+theme (``themes/szychtech_ems.yaml``), which the view selects for itself.
 
 Entity ids depend on the Home Assistant language, the installation name and
 the installed devices; ``ids_from_registry`` maps them exactly from the entity
@@ -25,12 +25,11 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, Final
 
-FRONTEND_URL: Final = "/szychtech_ems"
 THEME_NAME: Final = "SzychTech"
-ARROW_THRESHOLD_W: Final = 50
-IDLE_MARGIN_W: Final = 0.05
 LANGUAGES: Final = ("pl", "en")
 DASHBOARD_FILENAME: Final = "szychtech_energy_flow.yaml"
+# Width : height of the flow diagram (flow_svg.WIDTH : flow_svg.HEIGHT).
+FLOW_ASPECT_RATIO: Final = "1000:700"
 
 # Option names, kept in sync with const.py by tests/unit/test_dashboard.py.
 OPT_BATTERY_CAPACITY: Final = "battery_capacity_kwh"
@@ -64,8 +63,10 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         ),
         "flow": "Przepływ energii",
         "legend": (
-            "Animowane strzałki pokazują, dokąd płynie energia. Pojawiają się "
-            "tylko przy mocy powyżej 50 W, a kolor wskazuje źródło."
+            "Grubość wstęgi odpowiada mocy, a cząsteczki płyną od źródła do "
+            "odbiorcy. **Autonomia domu** to część zużycia pokryta bez poboru z "
+            "sieci, **autokonsumpcja PV** to część produkcji wykorzystana na "
+            "miejscu."
         ),
         "now": "Najważniejsze wartości",
         "now_hint": "Moc chwilowa i wykres z ostatnich 24 godzin.",
@@ -75,16 +76,6 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "battery": "Magazyn (+ ładowanie, - rozładowanie)",
         "ev": "Ładowarka EV",
         "battery_soc": "Naładowanie magazynu",
-        "l_pv": "Produkcja",
-        "l_grid_in": "Pobór",
-        "l_grid_out": "Oddawanie",
-        "l_grid_idle": "Bez przepływu",
-        "l_bat_in": "Ładowanie",
-        "l_bat_out": "Rozładowanie",
-        "l_bat_idle": "Spoczynek",
-        "l_soc": "Naładowanie",
-        "l_ev_on": "Ładowanie",
-        "l_ev_off": "Nie ładuje",
         "recommendation": "Rekomendacja EMS",
         "no_recommendation": "Brak rekomendacji.",
         "strategy": "Strategia",
@@ -122,8 +113,10 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         ),
         "flow": "Energy flow",
         "legend": (
-            "Animated arrows show where energy flows. They appear only above "
-            "50 W, and the colour tells the source."
+            "The ribbon thickness matches the power and particles move from the "
+            "source to the consumer. **Home autonomy** is the share of "
+            "consumption covered without drawing from the grid, **PV self-use** "
+            "is the share of production used on site."
         ),
         "now": "Key values",
         "now_hint": "Current power and a graph of the last 24 hours.",
@@ -133,16 +126,6 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "battery": "Storage (+ charging, - discharging)",
         "ev": "EV charger",
         "battery_soc": "Storage charge",
-        "l_pv": "Production",
-        "l_grid_in": "Import",
-        "l_grid_out": "Export",
-        "l_grid_idle": "No flow",
-        "l_bat_in": "Charging",
-        "l_bat_out": "Discharging",
-        "l_bat_idle": "Idle",
-        "l_soc": "Charge",
-        "l_ev_on": "Charging",
-        "l_ev_off": "Not charging",
         "recommendation": "EMS recommendation",
         "no_recommendation": "No recommendation.",
         "strategy": "Strategy",
@@ -168,9 +151,6 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "simulated_note": "All values are simulated: the system runs without hardware.",
     },
 }
-
-# Placement (in the 800 x 560 SVG) of the live labels.
-_W, _H = 800.0, 560.0
 
 
 # --- naming --------------------------------------------------------------------
@@ -299,6 +279,7 @@ def entity_ids(
     def add(platform: str, key: str, device: str) -> None:
         result[key] = f"{platform}.{device}_{slugify(names[platform][key])}"
 
+    add("image", "flow_diagram", main)
     for key in (
         "status",
         "operating_mode",
@@ -381,184 +362,6 @@ def to_yaml(dashboard: Mapping[str, Any], header: str = "") -> str:
     return "\n".join(lines) + "\n"
 
 
-# --- flow diagram ----------------------------------------------------------------
-
-
-def _percent(value: float, total: float) -> str:
-    return f"{value / total * 100:.2f}%"
-
-
-def _cond(
-    entity: str, *, above: float | None = None, below: float | None = None
-) -> dict[str, Any]:
-    condition: dict[str, Any] = {"condition": "numeric_state", "entity": entity}
-    if above is not None:
-        condition["above"] = above
-    if below is not None:
-        condition["below"] = below
-    return condition
-
-
-def _when(
-    conditions: list[dict[str, Any]], elements: list[dict[str, Any]]
-) -> dict[str, Any]:
-    """Elements shown only while all conditions hold."""
-    return {"type": "conditional", "conditions": conditions, "elements": elements}
-
-
-def _overlay(name: str) -> dict[str, Any]:
-    """Full-size animated SVG laid over the diagram."""
-    return {
-        "type": "image",
-        "image": f"{FRONTEND_URL}/{name}.svg",
-        "style": {
-            "left": "0%",
-            "top": "0%",
-            "width": "100%",
-            "height": "100%",
-            "transform": "none",
-            "pointer-events": "none",
-        },
-    }
-
-
-def _label(
-    entity: str, x: float, y: float, *, align: str = "center", prefix: str = ""
-) -> dict[str, Any]:
-    """Live value with an explanatory prefix, e.g. "Discharging · 500 W"."""
-    transform = "translate(-50%, -50%)" if align == "center" else "translate(0, -50%)"
-    element: dict[str, Any] = {
-        "type": "state-label",
-        "entity": entity,
-        "style": {
-            "left": _percent(x, _W),
-            "top": _percent(y, _H),
-            "transform": transform,
-            "font-size": "clamp(10px, 2vw, 18px)",
-            "font-weight": "600",
-            "color": "var(--primary-text-color)",
-            "text-shadow": "0 0 10px rgba(4, 20, 13, 0.95)",
-            "white-space": "nowrap",
-            "pointer-events": "none",
-        },
-    }
-    if prefix:
-        element["prefix"] = f"{prefix} · "
-    return element
-
-
-def flow_card(entities: Mapping[str, str], language: str) -> dict[str, Any]:
-    """The picture-elements card: diagram, animated flows and live labels."""
-    e = entities
-    t = TEXTS.get(language, TEXTS["en"])
-    on, off = ARROW_THRESHOLD_W, -ARROW_THRESHOLD_W
-    # Home Assistant's above/below are strict. The idle band reaches slightly
-    # past the thresholds so that exactly +-50 W still shows a label; sensor
-    # values are rounded to 0.1 W, so exactly one label is always visible.
-    idle_on, idle_off = on + IDLE_MARGIN_W, off - IDLE_MARGIN_W
-    elements: list[dict[str, Any]] = []
-
-    # Animated flows, shown only while the flow is active.
-    if "pv_power" in e:
-        elements.append(_when([_cond(e["pv_power"], above=on)], [_overlay("flow_pv")]))
-    if "grid_power" in e:
-        grid = e["grid_power"]
-        elements += [
-            _when([_cond(grid, above=on)], [_overlay("flow_grid_in")]),
-            _when([_cond(grid, below=off)], [_overlay("flow_grid_out")]),
-        ]
-    if "ev_power" in e:
-        elements.append(_when([_cond(e["ev_power"], above=on)], [_overlay("flow_ev")]))
-    if "battery_power" in e:
-        battery = e["battery_power"]
-        elements += [
-            _when([_cond(battery, above=on)], [_overlay("flow_battery_in")]),
-            _when([_cond(battery, below=off)], [_overlay("flow_battery_out")]),
-        ]
-
-    # Labels: what is happening, in words, plus the value.
-    if "pv_power" in e:
-        elements.append(_label(e["pv_power"], 470, 102, align="left", prefix=t["l_pv"]))
-    if "load_power" in e:
-        elements.append(_label(e["load_power"], 400, 344))
-
-    if "grid_power" in e:
-        grid = e["grid_power"]
-        if "grid_import_power" in e and "grid_export_power" in e:
-            elements += [
-                _when(
-                    [_cond(grid, above=on)],
-                    [_label(e["grid_import_power"], 112, 400, prefix=t["l_grid_in"])],
-                ),
-                _when(
-                    [_cond(grid, below=off)],
-                    [_label(e["grid_export_power"], 112, 400, prefix=t["l_grid_out"])],
-                ),
-                _when(
-                    [_cond(grid, above=idle_off, below=idle_on)],
-                    [_label(grid, 112, 400, prefix=t["l_grid_idle"])],
-                ),
-            ]
-        else:
-            elements.append(_label(grid, 112, 400))
-
-    if "ev_power" in e:
-        ev = e["ev_power"]
-        elements += [
-            _when([_cond(ev, above=on)], [_label(ev, 688, 400, prefix=t["l_ev_on"])]),
-            _when(
-                [_cond(ev, below=idle_on)],
-                [_label(ev, 688, 400, prefix=t["l_ev_off"])],
-            ),
-        ]
-
-    if "battery_power" in e:
-        battery = e["battery_power"]
-        if "battery_charge_power" in e and "battery_discharge_power" in e:
-            elements += [
-                _when(
-                    [_cond(battery, above=on)],
-                    [
-                        _label(
-                            e["battery_charge_power"],
-                            470,
-                            500,
-                            align="left",
-                            prefix=t["l_bat_in"],
-                        )
-                    ],
-                ),
-                _when(
-                    [_cond(battery, below=off)],
-                    [
-                        _label(
-                            e["battery_discharge_power"],
-                            470,
-                            500,
-                            align="left",
-                            prefix=t["l_bat_out"],
-                        )
-                    ],
-                ),
-                _when(
-                    [_cond(battery, above=idle_off, below=idle_on)],
-                    [_label(battery, 470, 500, align="left", prefix=t["l_bat_idle"])],
-                ),
-            ]
-        else:
-            elements.append(_label(battery, 470, 500, align="left"))
-    if "battery_soc" in e:
-        elements.append(
-            _label(e["battery_soc"], 470, 526, align="left", prefix=t["l_soc"])
-        )
-
-    return {
-        "type": "picture-elements",
-        "image": f"{FRONTEND_URL}/flow_{language}.svg",
-        "elements": elements,
-    }
-
-
 # --- cards --------------------------------------------------------------------------
 
 
@@ -607,6 +410,20 @@ def _tile(
     return card
 
 
+def flow_card(entity: str) -> dict[str, Any]:
+    """The energy flow picture: the integration's image entity, uncropped."""
+    return {
+        "type": "picture-entity",
+        "entity": entity,
+        "show_name": False,
+        "show_state": False,
+        "fit_mode": "contain",
+        "aspect_ratio": FLOW_ASPECT_RATIO,
+        "tap_action": {"action": "none"},
+        "hold_action": {"action": "none"},
+    }
+
+
 KPI_TILES: Final = (
     ("pv_power", "pv", "mdi:solar-power", "amber"),
     ("load_power", "load", "mdi:home-lightning-bolt", "green"),
@@ -653,41 +470,40 @@ def build_dashboard(
     ]
     sections.append({"type": "grid", "column_span": 4, "cards": hero_cards})
 
-    # Flow diagram and legend.
-    flow_cards: list[dict[str, Any]] = [
-        _heading(t["flow"], "mdi:transmission-tower"),
-        flow_card(e, language),
-        {"type": "markdown", "content": t["legend"]},
-    ]
-    if simulation:
-        flow_cards.append({"type": "markdown", "content": t["simulated_note"]})
-    sections.append({"type": "grid", "column_span": 2, "cards": flow_cards})
+    # The flow diagram, wide enough for large captions, and its legend.
+    if "flow_diagram" in e:
+        flow_cards: list[dict[str, Any]] = [
+            _heading(t["flow"], "mdi:transmission-tower"),
+            flow_card(e["flow_diagram"]),
+            {"type": "markdown", "content": t["legend"]},
+        ]
+        if simulation:
+            flow_cards.append({"type": "markdown", "content": t["simulated_note"]})
+        sections.append({"type": "grid", "column_span": 3, "cards": flow_cards})
 
-    # Key values with 24 hour trend lines.
+    # Key values with 24 hour trend lines, in a narrow column beside it.
     now_cards: list[dict[str, Any]] = [
         _heading(t["now"], "mdi:flash"),
         {"type": "markdown", "content": t["now_hint"]},
     ]
     if "battery_soc" in e:
         now_cards.append(
-            _half(
-                {
-                    "type": "gauge",
-                    "entity": e["battery_soc"],
-                    "name": t["battery_soc"],
-                    "min": 0,
-                    "max": 100,
-                    "needle": True,
-                    "severity": {"red": 0, "yellow": 20, "green": 50},
-                }
-            )
+            {
+                "type": "gauge",
+                "entity": e["battery_soc"],
+                "name": t["battery_soc"],
+                "min": 0,
+                "max": 100,
+                "needle": True,
+                "severity": {"red": 0, "yellow": 20, "green": 50},
+            }
         )
     now_cards += [
-        _half(_tile(e[key], name=t[label], icon=icon, color=color, trend=True))
+        _tile(e[key], name=t[label], icon=icon, color=color, trend=True)
         for key, label, icon, color in KPI_TILES
         if key in e
     ]
-    sections.append({"type": "grid", "column_span": 2, "cards": now_cards})
+    sections.append({"type": "grid", "column_span": 1, "cards": now_cards})
 
     # Recommendation with its reason, in words.
     if "recommendation" in e:

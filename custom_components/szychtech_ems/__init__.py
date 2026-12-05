@@ -2,16 +2,12 @@
 
 The optimisation engine lives in the ``engine`` subpackage and never imports
 Home Assistant. This module only wires the config entry to the coordinator
-and the entity platforms, serves the static pictures of the dashboard and
-provides the ``export_dashboard`` service.
+and the entity platforms, and provides the ``export_dashboard`` service.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import probatio
-from homeassistant.components.http.server import StaticPathConfig
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import (
@@ -29,18 +25,20 @@ from homeassistant.loader import async_get_integration
 from .const import CONF_SOURCE_MODE, DOMAIN, SourceMode
 from .coordinator import EmsCoordinator, SzychEmsConfigEntry
 from .dashboard import (
-    FRONTEND_URL,
     LANGUAGES,
     ids_from_registry,
     language_for,
     render_entities,
 )
 
-PLATFORMS: list[Platform] = [Platform.NUMBER, Platform.SELECT, Platform.SENSOR]
+PLATFORMS: list[Platform] = [
+    Platform.IMAGE,
+    Platform.NUMBER,
+    Platform.SELECT,
+    Platform.SENSOR,
+]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-
-FRONTEND_DIR = Path(__file__).parent / "frontend"
 
 SERVICE_EXPORT_DASHBOARD = "export_dashboard"
 ATTR_CONFIG_ENTRY = "config_entry"
@@ -54,10 +52,7 @@ EXPORT_DASHBOARD_SCHEMA = probatio.Schema(
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Serve the dashboard pictures and register the export service."""
-    await hass.http.async_register_static_paths(
-        [StaticPathConfig(FRONTEND_URL, str(FRONTEND_DIR), cache_headers=False)]
-    )
+    """Register the export service."""
 
     async def export_dashboard(call: ServiceCall) -> ServiceResponse:
         return _export_dashboard(call.hass, call.data)
