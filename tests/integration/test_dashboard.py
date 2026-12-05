@@ -159,6 +159,9 @@ async def test_flow_sensors_normalise_units_and_signs(hass: HomeAssistant) -> No
     assert value("sensor.dom_grid_import") == 0
     assert value("sensor.dom_grid_export") == 2900
     assert value("sensor.dom_battery_power") == -500
+    # Positive charging / discharging powers for readable dashboard labels.
+    assert value("sensor.dom_battery_charging_power") == 0
+    assert value("sensor.dom_battery_discharging_power") == 500
     assert value("sensor.dom_battery_charge") == 65
 
 
@@ -275,3 +278,22 @@ async def test_export_service_needs_an_unambiguous_installation(
     assert "sensor.dom_recommendation" not in chosen["yaml"]
     other = await _export(hass, config_entry=first.entry_id)
     assert other["installation"] == "Dom"
+
+
+async def test_simulated_charging_and_discharging_powers_are_positive(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """At noon the battery charges; at night it discharges (both shown >= 0)."""
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2026-06-21 13:00:00+00:00")
+    await _setup(hass, mode="simulation", options=dict(SIMULATION_DEFAULTS))
+    prefix = "sensor.dom_simulation_battery_"
+
+    def value(name: str) -> float:
+        state = hass.states.get(prefix + name)
+        assert state is not None, name
+        return float(state.state)
+
+    assert value("charging_power") > 0
+    assert value("discharging_power") == 0
+    assert value("charging_power") == value("power")

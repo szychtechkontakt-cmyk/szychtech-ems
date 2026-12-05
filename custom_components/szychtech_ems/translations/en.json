@@ -291,6 +291,12 @@
       "battery_power": {
         "name": "Battery power"
       },
+      "battery_charge_power": {
+        "name": "Battery charging power"
+      },
+      "battery_discharge_power": {
+        "name": "Battery discharging power"
+      },
       "ev_power": {
         "name": "EV charging power"
       },

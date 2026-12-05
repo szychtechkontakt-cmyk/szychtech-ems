@@ -21,7 +21,11 @@ lovelace:
       show_in_sidebar: true
       filename: dashboards/szychtech_energy_flow.yaml
 
+# The SzychTech theme (themes/szychtech_ems.yaml, linked into config/themes by
+# scripts/develop). The energy flow dashboard selects it for its own view.
 frontend:
+  themes: !include_dir_merge_named themes
+
 config:
 history:
 logbook:

@@ -157,6 +157,16 @@ SIMULATION_SENSORS: tuple[SimulationSensorEntityDescription, ...] = (
     _power("grid_import_power", lambda d: d.flows.grid_import_w),
     _power("grid_export_power", lambda d: d.flows.grid_export_w),
     _power("battery_power", lambda d: d.flows.battery_w, exists_fn=_has_battery),
+    _power(
+        "battery_charge_power",
+        lambda d: d.flows.battery_charge_w,
+        exists_fn=_has_battery,
+    ),
+    _power(
+        "battery_discharge_power",
+        lambda d: d.flows.battery_discharge_w,
+        exists_fn=_has_battery,
+    ),
     _power("ev_power", lambda d: d.flows.ev_w, exists_fn=_has_ev),
     SimulationSensorEntityDescription(
         key="battery_soc",
@@ -232,6 +242,10 @@ FLOW_SENSORS: tuple[FlowSensorDescription, ...] = (
     _flow_power("grid_import_power", Quantity.GRID_POWER, lambda v: max(v, 0.0)),
     _flow_power("grid_export_power", Quantity.GRID_POWER, lambda v: max(-v, 0.0)),
     _flow_power("battery_power", Quantity.BATTERY_POWER),
+    _flow_power("battery_charge_power", Quantity.BATTERY_POWER, lambda v: max(v, 0.0)),
+    _flow_power(
+        "battery_discharge_power", Quantity.BATTERY_POWER, lambda v: max(-v, 0.0)
+    ),
     _flow_power("ev_power", Quantity.EV_POWER),
     FlowSensorDescription(
         key="battery_soc",

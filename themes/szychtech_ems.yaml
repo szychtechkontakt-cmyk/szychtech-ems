@@ -1,0 +1,70 @@
+# SzychTech theme for Home Assistant, in the style of szychtech.pl:
+# deep green background, neon green accent with a sky-blue gradient partner,
+# glass cards with a thin green border and soft glow, large radius.
+#
+# Install: copy this file to <config>/themes/ and enable themes in
+# configuration.yaml:
+#
+#   frontend:
+#     themes: !include_dir_merge_named themes
+#
+# The example dashboard selects this theme for its own view only, so the rest
+# of Home Assistant keeps your usual theme. Select it globally in your profile
+# if you want the sidebar and header in the same style.
+
+SzychTech:
+  # Brand palette (szychtech.pl)
+  primary-color: "#10e88c"
+  dark-primary-color: "#059669"
+  light-primary-color: "#00d97e"
+  accent-color: "#0ea5e9"
+  text-primary-color: "#04140d"
+
+  # Surfaces
+  primary-background-color: "#04140d"
+  secondary-background-color: "#071c13"
+  card-background-color: "#0c2818"
+  ha-card-background: "rgba(12, 40, 24, 0.72)"
+  ha-card-backdrop-filter: "blur(24px)"
+  ha-card-border-radius: "28px"
+  ha-card-border-width: "1px"
+  ha-card-border-color: "rgba(16, 232, 140, 0.20)"
+  ha-card-box-shadow: "0 30px 80px rgba(0, 0, 0, 0.45)"
+  lovelace-background: "radial-gradient(ellipse at 15% 0%, rgba(16, 232, 140, 0.16), transparent 55%), radial-gradient(ellipse at 95% 100%, rgba(14, 165, 233, 0.14), transparent 50%), #04140d"
+
+  # Text
+  primary-text-color: "#e0efe6"
+  secondary-text-color: "#7d8f85"
+  disabled-text-color: "#4a5d52"
+  divider-color: "rgba(16, 232, 140, 0.15)"
+
+  # Icons, states, controls
+  state-icon-color: "#7d8f85"
+  state-icon-active-color: "#10e88c"
+  paper-item-icon-color: "#7d8f85"
+  paper-item-icon-active-color: "#10e88c"
+  mdc-theme-primary: "#10e88c"
+  switch-checked-color: "#10e88c"
+  switch-checked-button-color: "#10e88c"
+  switch-checked-track-color: "#059669"
+  paper-slider-active-color: "#10e88c"
+  paper-slider-knob-color: "#10e88c"
+  paper-slider-pin-color: "#10e88c"
+  slider-color: "#10e88c"
+  slider-bar-color: "rgba(255, 255, 255, 0.08)"
+
+  # Header and sidebar (applied when the theme is selected globally)
+  app-header-background-color: "#04140d"
+  app-header-text-color: "#e0efe6"
+  sidebar-background-color: "#04140d"
+  sidebar-text-color: "#7d8f85"
+  sidebar-icon-color: "#7d8f85"
+  sidebar-selected-background-color: "rgba(16, 232, 140, 0.10)"
+  sidebar-selected-icon-color: "#10e88c"
+  sidebar-selected-text-color: "#10e88c"
+
+  # Typography (falls back to system fonts when Inter is not installed)
+  primary-font-family: "Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+  paper-font-common-base_-_font-family: "Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+  ha-font-family-body: "Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+  ha-font-family-heading: "'Space Grotesk', Inter, 'Segoe UI', Roboto, Arial, sans-serif"

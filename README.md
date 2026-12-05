@@ -12,12 +12,32 @@ home batteries, households and EV charging.
 
 ## Energy flow dashboard
 
-The integration serves a small picture and the repository generates a
-dashboard from **native Home Assistant cards only** (picture-elements, tile,
-gauge, history graph, markdown): the flow diagram with live values and arrows
-that appear while energy flows, battery charge, the current recommendation
-with its explanation, strategy and settings, history and (in simulation)
-energy and savings.
+The dashboard is built from **native Home Assistant cards only**
+(picture-elements, tile with trend graph, gauge, history graph, markdown) and
+styled like [szychtech.pl](https://szychtech.pl) through the **SzychTech**
+theme: deep green, neon accent, glass cards.
+
+- **Flow diagram** with glass nodes (PV, grid, house, EV, storage). Animated
+  glowing flows appear only where energy really flows, in the right
+  direction and colour (above 50 W). Labels say what is happening in words,
+  for example "Discharging · 500 W" or "Export · 2 900 W".
+- **Key values** as tiles with 24 hour trend lines, storage charge gauge.
+- **EMS recommendation** with its explanation, the independent safety check,
+  strategy selector and settings with descriptive names, plus a short
+  "how to read this" note.
+- History and (in simulation) energy totals and savings.
+
+Install the theme once: copy `themes/szychtech_ems.yaml` to
+`<config>/themes/` and add to `configuration.yaml`:
+
+```yaml
+frontend:
+  themes: !include_dir_merge_named themes
+```
+
+The dashboard selects the theme for its own view only; the rest of Home
+Assistant keeps your theme. Without the theme the dashboard still works with
+your default look.
 
 Entity ids depend on your Home Assistant language, the installation name and
 the devices you have, so the dashboard is generated for your installation
