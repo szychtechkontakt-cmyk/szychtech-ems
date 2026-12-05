@@ -1,0 +1,207 @@
+"""The example dashboard must reference exactly the entities that exist."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, CONF_NAME
+from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
+from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
+
+from custom_components.szychtech_ems import dashboard
+from custom_components.szychtech_ems.const import (
+    CONF_BATTERY_POWER_ENTITY,
+    CONF_BATTERY_SOC_ENTITY,
+    CONF_EV_POWER_ENTITY,
+    CONF_GRID_POWER_ENTITY,
+    CONF_INVERT_GRID_SIGN,
+    CONF_LOAD_POWER_ENTITY,
+    CONF_PV_POWER_ENTITY,
+    CONF_SOURCE_MODE,
+    DOMAIN,
+    SIMULATION_DEFAULTS,
+)
+from custom_components.szychtech_ems.installation import INSTALLATION_DEFAULTS
+
+STRINGS = Path(dashboard.__file__).parent / "strings.json"
+NAMES = dashboard.load_names(STRINGS)
+
+REAL_OPTIONS: dict[str, Any] = {
+    CONF_PV_POWER_ENTITY: "sensor.inverter_pv",
+    CONF_LOAD_POWER_ENTITY: "sensor.house",
+    CONF_GRID_POWER_ENTITY: "sensor.meter",
+    CONF_BATTERY_POWER_ENTITY: "sensor.bat_power",
+    CONF_BATTERY_SOC_ENTITY: "sensor.bat_soc",
+    CONF_EV_POWER_ENTITY: "sensor.wallbox",
+    CONF_INVERT_GRID_SIGN: True,
+    **INSTALLATION_DEFAULTS,
+}
+
+
+def _set_real_states(hass: HomeAssistant) -> None:
+    hass.states.async_set("sensor.inverter_pv", "4.2", {ATTR_UNIT_OF_MEASUREMENT: "kW"})
+    hass.states.async_set("sensor.house", "1300", {ATTR_UNIT_OF_MEASUREMENT: "W"})
+    hass.states.async_set("sensor.meter", "2900", {ATTR_UNIT_OF_MEASUREMENT: "W"})
+    hass.states.async_set("sensor.bat_power", "-500", {ATTR_UNIT_OF_MEASUREMENT: "W"})
+    hass.states.async_set("sensor.bat_soc", "65", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("sensor.wallbox", "0", {ATTR_UNIT_OF_MEASUREMENT: "W"})
+
+
+async def _setup(
+    hass: HomeAssistant,
+    *,
+    mode: str,
+    options: dict[str, Any],
+    name: str = "Dom",
+) -> MockConfigEntry:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=name,
+        data={CONF_NAME: name, CONF_SOURCE_MODE: mode},
+        options=options,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+def _missing(hass: HomeAssistant, entities: dict[str, str]) -> list[str]:
+    return [eid for eid in entities.values() if hass.states.get(eid) is None]
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        dict(SIMULATION_DEFAULTS),
+        {**SIMULATION_DEFAULTS, "battery_capacity_kwh": 0, "ev_charger_kw": 0},
+    ],
+    ids=["full", "no_battery_no_ev"],
+)
+async def test_dashboard_matches_simulation_entities(
+    hass: HomeAssistant, options: dict[str, Any]
+) -> None:
+    await _setup(hass, mode="simulation", options=options)
+    entities = dashboard.entity_ids(
+        "Dom", simulation=True, options=options, names=NAMES
+    )
+    assert _missing(hass, entities) == []
+
+    result = dashboard.build_dashboard(entities, simulation=True, language="pl")
+    referenced = dashboard.collect_entities(result)
+    assert all(hass.states.get(e) is not None for e in referenced)
+
+
+async def test_unlisted_simulation_sensors_do_not_exist(hass: HomeAssistant) -> None:
+    """Without battery and EV the dashboard must not expect their sensors."""
+    options = {**SIMULATION_DEFAULTS, "battery_capacity_kwh": 0, "ev_charger_kw": 0}
+    await _setup(hass, mode="simulation", options=options)
+    prefix = "sensor.dom_simulation_"
+    for gone in ("battery_power", "battery_charge", "ev_charging_power"):
+        assert hass.states.get(prefix + gone) is None
+
+
+async def test_dashboard_matches_real_sensor_entities(hass: HomeAssistant) -> None:
+    _set_real_states(hass)
+    await _setup(hass, mode="ha_entities", options=REAL_OPTIONS)
+    entities = dashboard.entity_ids(
+        "Dom", simulation=False, options=REAL_OPTIONS, names=NAMES
+    )
+    assert _missing(hass, entities) == []
+
+    result = dashboard.build_dashboard(entities, simulation=False, language="en")
+    assert all(
+        hass.states.get(e) is not None for e in dashboard.collect_entities(result)
+    )
+
+
+async def test_unconfigured_real_sensors_get_no_flow_entities(
+    hass: HomeAssistant,
+) -> None:
+    options = {
+        CONF_PV_POWER_ENTITY: "sensor.inverter_pv",
+        CONF_LOAD_POWER_ENTITY: "sensor.house",
+        "battery_capacity_kwh": 0,
+    }
+    _set_real_states(hass)
+    await _setup(hass, mode="ha_entities", options=options)
+    entities = dashboard.entity_ids(
+        "Dom", simulation=False, options=options, names=NAMES
+    )
+    assert _missing(hass, entities) == []
+    for gone in ("grid_power", "grid_import", "battery_power", "battery_charge"):
+        assert hass.states.get(f"sensor.dom_{gone}") is None
+
+
+async def test_flow_sensors_normalise_units_and_signs(hass: HomeAssistant) -> None:
+    _set_real_states(hass)
+    await _setup(hass, mode="ha_entities", options=REAL_OPTIONS)
+
+    def value(entity: str) -> float:
+        state = hass.states.get(entity)
+        assert state is not None, entity
+        return float(state.state)
+
+    assert value("sensor.dom_pv_power") == 4200  # 4.2 kW -> W
+    assert value("sensor.dom_house_consumption") == 1300
+    # The meter reports export as positive (invert_grid_sign): -2900 W.
+    assert value("sensor.dom_grid_power") == -2900
+    assert value("sensor.dom_grid_import") == 0
+    assert value("sensor.dom_grid_export") == 2900
+    assert value("sensor.dom_battery_power") == -500
+    assert value("sensor.dom_battery_charge") == 65
+
+
+async def test_flow_sensor_is_unknown_when_the_source_is_unavailable(
+    hass: HomeAssistant,
+) -> None:
+    _set_real_states(hass)
+    entry = await _setup(hass, mode="ha_entities", options=REAL_OPTIONS)
+
+    hass.states.async_set("sensor.inverter_pv", "unavailable")
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+    state = hass.states.get("sensor.dom_pv_power")
+    assert state is not None
+    assert state.state == "unknown"
+
+
+async def test_flow_sensor_goes_unknown_when_data_is_out_of_date(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    _set_real_states(hass)
+    await _setup(hass, mode="ha_entities", options=REAL_OPTIONS)
+    assert hass.states.get("sensor.dom_pv_power").state == "4200.0"  # type: ignore[union-attr]
+
+    freezer.tick(timedelta(minutes=6))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    state = hass.states.get("sensor.dom_pv_power")
+    assert state is not None
+    assert state.state == "unknown"  # a dead sensor is never shown as current
+
+
+@pytest.mark.parametrize("language", dashboard.LANGUAGES)
+async def test_flow_pictures_are_served_without_login(
+    hass: HomeAssistant,
+    hass_client_no_auth: ClientSessionGenerator,
+    language: str,
+) -> None:
+    client = await hass_client_no_auth()
+    await _setup(hass, mode="simulation", options=dict(SIMULATION_DEFAULTS))
+
+    response = await client.get(f"{dashboard.FRONTEND_URL}/flow_{language}.svg")
+
+    assert response.status == 200
+    assert "svg" in response.headers["Content-Type"]
+    assert "<svg" in await response.text()

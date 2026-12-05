@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Background of the SzychTech EMS energy flow card (picture-elements).
+     Neutral colours so it reads on light and dark themes. Live values are
+     overlaid by Home Assistant state labels; this file has no scripts.
+     Polish captions; flow_en.svg has the same geometry. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" width="800" height="560" font-family="Roboto, Arial, sans-serif">
+  <title>SzychTech EMS - przepływ energii</title>
+
+  <!-- Connection lines -->
+  <g stroke="#8d98a8" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10" fill="none" opacity="0.8">
+    <line x1="400" y1="144" x2="400" y2="210"/>
+    <line x1="162" y1="290" x2="320" y2="290"/>
+    <line x1="480" y1="290" x2="638" y2="290"/>
+    <line x1="400" y1="370" x2="400" y2="438"/>
+  </g>
+
+  <!-- Photovoltaics -->
+  <g transform="translate(400,88)">
+    <circle r="52" fill="#f5a623" fill-opacity="0.14" stroke="#f5a623" stroke-width="3"/>
+    <g stroke="#f5a623" stroke-width="3.5" stroke-linecap="round" fill="none">
+      <circle r="13" fill="#f5a623" fill-opacity="0.35"/>
+      <line x1="0" y1="-22" x2="0" y2="-30"/><line x1="0" y1="22" x2="0" y2="30"/>
+      <line x1="-22" y1="0" x2="-30" y2="0"/><line x1="22" y1="0" x2="30" y2="0"/>
+      <line x1="-15.5" y1="-15.5" x2="-21" y2="-21"/><line x1="15.5" y1="15.5" x2="21" y2="21"/>
+      <line x1="-15.5" y1="15.5" x2="-21" y2="21"/><line x1="15.5" y1="-15.5" x2="21" y2="-21"/>
+    </g>
+  </g>
+  <text x="470" y="80" font-size="20" fill="#8d98a8">Fotowoltaika</text>
+
+  <!-- Grid -->
+  <g transform="translate(105,290)">
+    <circle r="52" fill="#3b82f6" fill-opacity="0.14" stroke="#3b82f6" stroke-width="3"/>
+    <g stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M0,-26 L-13,26 M0,-26 L13,26"/>
+      <path d="M-18,-14 L18,-14 M-11,-2 L11,-2 M-14,12 L14,12"/>
+      <path d="M-9,-14 L11,-2 M9,-14 L-11,-2 M-11,-2 L14,12 M11,-2 L-14,12"/>
+    </g>
+  </g>
+  <text x="105" y="376" font-size="20" fill="#8d98a8" text-anchor="middle">Sieć</text>
+
+  <!-- House -->
+  <g transform="translate(400,290)">
+    <circle r="76" fill="#22c55e" fill-opacity="0.14" stroke="#22c55e" stroke-width="3"/>
+    <g transform="translate(0,-16)" stroke="#22c55e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M-26,-6 L0,-30 L26,-6"/>
+      <path d="M-19,-8 L-19,14 L19,14 L19,-8"/>
+      <path d="M-5,14 L-5,2 L5,2 L5,14"/>
+    </g>
+  </g>
+  <text x="400" y="320" font-size="19" fill="#8d98a8" text-anchor="middle">Dom</text>
+
+  <!-- EV -->
+  <g transform="translate(695,290)">
+    <circle r="52" fill="#14b8a6" fill-opacity="0.14" stroke="#14b8a6" stroke-width="3"/>
+    <g stroke="#14b8a6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M-30,8 L-30,-2 Q-30,-8 -24,-8 L-16,-8 L-8,-20 L12,-20 L22,-8 L26,-8 Q30,-8 30,-2 L30,8 Z"/>
+      <path d="M-8,-20 L-12,-8 M12,-20 L14,-8"/>
+      <circle cx="-17" cy="10" r="6" fill="#14b8a6" fill-opacity="0.35"/>
+      <circle cx="17" cy="10" r="6" fill="#14b8a6" fill-opacity="0.35"/>
+    </g>
+  </g>
+  <text x="695" y="376" font-size="20" fill="#8d98a8" text-anchor="middle">Samochód EV</text>
+
+  <!-- Battery -->
+  <g transform="translate(400,496)">
+    <circle r="52" fill="#a855f7" fill-opacity="0.14" stroke="#a855f7" stroke-width="3"/>
+    <g stroke="#a855f7" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <rect x="-24" y="-14" width="44" height="28" rx="4"/>
+      <path d="M24,-6 L24,6"/>
+      <path d="M-15,-6 L-15,6 M-6,-6 L-6,6 M3,-6 L3,6" stroke-width="3"/>
+    </g>
+  </g>
+  <text x="470" y="474" font-size="20" fill="#8d98a8">Magazyn energii</text>
+</svg>

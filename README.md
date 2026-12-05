@@ -4,10 +4,35 @@ Universal, open-source energy management system (EMS) for Home Assistant:
 monitoring, analysis and optimisation of energy flows for PV installations,
 home batteries, households and EV charging.
 
-> **Status: stage 3 of 9 - engine data model.** UI setup and diagnostic
-> sensors; the engine has its data model and unit handling, but no
-> simulation or recommendations yet. Do not install it on
-> a production Home Assistant instance.
+> **Status: stage 7 of 9 - dashboard.** Setup through the UI, a simulated
+> installation or your own sensors as data source, recommendations with
+> explanations, an independent safety check and an energy flow dashboard.
+> The EMS only **monitors and recommends**: nothing is sent to any device.
+> Do not install it on a production Home Assistant instance yet.
+
+## Energy flow dashboard
+
+The integration serves a small picture and the repository generates a
+dashboard from **native Home Assistant cards only** (picture-elements, tile,
+gauge, history graph, markdown): the flow diagram with live values and arrows
+that appear while energy flows, battery charge, the current recommendation
+with its explanation, strategy and settings, history and (in simulation)
+energy and savings.
+
+Entity ids depend on the installation name, so the dashboard is generated:
+
+```bash
+python scripts/make_dashboard.py --name Dom --mode simulation --out dashboard.yaml
+# or detect the installation from a Home Assistant config directory:
+python scripts/make_dashboard.py --config /config --out dashboard.yaml
+```
+
+Then create a dashboard in *Settings -> Dashboards*, open it, use the
+three-dot menu *Edit dashboard -> Raw configuration editor* and paste the
+file. `docs/dashboard_example.yaml` is an example for a simulated
+installation named "Dom". With your own sensors the same dashboard works:
+the integration publishes normalised sensors (W, % and fixed signs) under the
+same names, whatever units or signs your devices use.
 
 ## Design principles
 

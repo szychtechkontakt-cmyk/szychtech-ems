@@ -8,7 +8,7 @@
   ],
   "codeowners": ["@szychtechkontakt-cmyk"],
   "config_flow": true,
-  "dependencies": [],
+  "dependencies": ["http"],
   "documentation": "https://github.com/szychtechkontakt-cmyk/szychtech-ems",
   "integration_type": "hub",
   "iot_class": "calculated",

@@ -5,6 +5,10 @@
 # Acts as a minimal supervisor: when Home Assistant exits for a restart
 # (exit code 100, e.g. "Restart" in the UI) or crashes, it is started again.
 # A clean stop (exit code 0) ends the loop.
+#
+# Also keeps the energy flow dashboard (config/dashboards) in sync with the
+# installation: it is generated before every start and refreshed every 10 s
+# while Home Assistant runs (use "Refresh" in the dashboard menu).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -12,7 +16,18 @@ mkdir -p config
 # Home Assistant looks for custom integrations in <config>/custom_components.
 ln -sfn "$PWD/custom_components" config/custom_components
 
+make_dashboard() {
+    .venv-ha/bin/python scripts/make_dashboard.py --config config --language pl \
+        --out config/dashboards/szychtech_energy_flow.yaml
+}
+
+make_dashboard
+( while true; do sleep 10; make_dashboard >/dev/null 2>&1; done ) &
+refresher=$!
+trap 'kill "$refresher" 2>/dev/null' EXIT
+
 while true; do
+    make_dashboard
     .venv-ha/bin/hass --config config --debug
     code=$?
     if [ "$code" -eq 0 ]; then

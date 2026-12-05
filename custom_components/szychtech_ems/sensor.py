@@ -25,6 +25,7 @@ from homeassistant.helpers.typing import StateType
 
 from .const import EmsStatus, OperatingMode, SourceMode
 from .coordinator import EmsCoordinator, EmsData, SimulationData, SzychEmsConfigEntry
+from .engine.models import Quantity
 from .engine.optimizer import ActionKind
 from .engine.reasons import ReasonCode
 from .engine.safety import CheckedAction, SafetyReport, Verdict
@@ -198,6 +199,51 @@ SIMULATION_SENSORS: tuple[SimulationSensorEntityDescription, ...] = (
 )
 
 
+@dataclass(frozen=True, kw_only=True)
+class FlowSensorDescription(SensorEntityDescription):
+    """Normalised reading of one configured real sensor (entities mode)."""
+
+    quantity: Quantity
+    transform: Callable[[float], float] = float
+
+
+def _flow_power(
+    key: str, quantity: Quantity, transform: Callable[[float], float] = float
+) -> FlowSensorDescription:
+    return FlowSensorDescription(
+        key=key,
+        translation_key=key,
+        quantity=quantity,
+        transform=transform,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        suggested_display_precision=0,
+    )
+
+
+# The same keys and names as the simulated sensors, so one dashboard fits both
+# data sources. Values are in W with the engine's sign conventions, whatever
+# units or signs the user's own sensors report.
+FLOW_SENSORS: tuple[FlowSensorDescription, ...] = (
+    _flow_power("pv_power", Quantity.PV_POWER),
+    _flow_power("load_power", Quantity.LOAD_POWER),
+    _flow_power("grid_power", Quantity.GRID_POWER),
+    _flow_power("grid_import_power", Quantity.GRID_POWER, lambda v: max(v, 0.0)),
+    _flow_power("grid_export_power", Quantity.GRID_POWER, lambda v: max(-v, 0.0)),
+    _flow_power("battery_power", Quantity.BATTERY_POWER),
+    _flow_power("ev_power", Quantity.EV_POWER),
+    FlowSensorDescription(
+        key="battery_soc",
+        translation_key="battery_soc",
+        quantity=Quantity.BATTERY_SOC,
+        device_class=SensorDeviceClass.BATTERY,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=1,
+    ),
+)
+
 NO_COMMAND = "no_command"
 
 RECOMMENDATION_DESCRIPTION = SensorEntityDescription(
@@ -244,6 +290,12 @@ async def async_setup_entry(
             SafetyCheckSensor(coordinator, SAFETY_DESCRIPTION),
         ]
     )
+    if coordinator.source_mode is SourceMode.HA_ENTITIES:
+        entities.extend(
+            SzychEmsFlowSensor(coordinator, description)
+            for description in FLOW_SENSORS
+            if description.quantity in coordinator.entity_sources
+        )
     config = coordinator.simulation_config
     if config is not None:
         entities.extend(
@@ -268,6 +320,29 @@ class SzychEmsSensor(SzychEmsEntity, SensorEntity):
         if self.entity_description.attr_fn is None:
             return None
         return self.entity_description.attr_fn(self.coordinator.data)
+
+
+class SzychEmsFlowSensor(SzychEmsEntity, SensorEntity):
+    """A configured real sensor, normalised to W / % for dashboards.
+
+    Unknown while the reading is missing or older than the data age limit,
+    so a dead sensor is never shown as a current value.
+    """
+
+    entity_description: FlowSensorDescription
+
+    @property
+    def native_value(self) -> float | None:
+        snapshot = self.coordinator.data.snapshot
+        if snapshot is None:
+            return None
+        value = snapshot.fresh_value(
+            self.entity_description.quantity,
+            self.coordinator.preferences.max_data_age,
+        )
+        if value is None:
+            return None
+        return round(self.entity_description.transform(value), 1)
 
 
 class SzychEmsSimulationSensor(SzychEmsSimulatedEntity, SensorEntity):

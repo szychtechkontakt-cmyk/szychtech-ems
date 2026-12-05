@@ -78,10 +78,10 @@ dla odczytu brakującego lub zbyt starego. Na takiej podstawie nie powstanie
 | 1 | Szkielet repozytorium, manifest, hacs.json, CI, pusty silnik | zakończony |
 | 2 | Setup, unload, config flow, koordynator, sensory diagnostyczne | zakończony |
 | 3 | `engine/models` i `engine/units` (EnergySnapshot) | zakończony |
-| 4 | Symulator i sensory symulacji | - |
-| 5 | Strategie, optymalizator, SafetyValidator | - |
-| 6 | Adapter encji HA, options flow, reconfigure | - |
-| 7 | Sensory i przykładowy dashboard YAML | - |
+| 4 | Symulator i sensory symulacji | zakończony |
+| 5 | Strategie, optymalizator, SafetyValidator | zakończony |
+| 6 | Adapter encji HA, options flow, reconfigure | zakończony |
+| 7 | Sensory i przykładowy dashboard YAML | w toku (zakładka przepływów gotowa) |
 | 8 | Tryby sterowania, szkielety Modbus i MQTT (bez wysyłki komend) | - |
 | 9 | Audyt, dokumentacja, wydanie 0.1.0 | - |
 
