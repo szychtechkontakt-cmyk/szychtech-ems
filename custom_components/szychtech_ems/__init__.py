@@ -2,23 +2,39 @@
 
 The optimisation engine lives in the ``engine`` subpackage and never imports
 Home Assistant. This module only wires the config entry to the coordinator
-and the entity platforms, and serves the static pictures of the dashboard.
+and the entity platforms, serves the static pictures of the dashboard and
+provides the ``export_dashboard`` service.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import probatio
 from homeassistant.components.http.server import StaticPathConfig
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+)
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
-from .const import DOMAIN
+from .const import CONF_SOURCE_MODE, DOMAIN, SourceMode
 from .coordinator import EmsCoordinator, SzychEmsConfigEntry
-from .dashboard import FRONTEND_URL
+from .dashboard import (
+    FRONTEND_URL,
+    LANGUAGES,
+    ids_from_registry,
+    language_for,
+    render_entities,
+)
 
 PLATFORMS: list[Platform] = [Platform.NUMBER, Platform.SELECT, Platform.SENSOR]
 
@@ -26,13 +42,76 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
 
+SERVICE_EXPORT_DASHBOARD = "export_dashboard"
+ATTR_CONFIG_ENTRY = "config_entry"
+ATTR_LANGUAGE = "language"
+EXPORT_DASHBOARD_SCHEMA = probatio.Schema(
+    {
+        probatio.Optional(ATTR_CONFIG_ENTRY): str,
+        probatio.Optional(ATTR_LANGUAGE): probatio.In(list(LANGUAGES)),
+    }
+)
+
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Serve the background pictures used by the example dashboard."""
+    """Serve the dashboard pictures and register the export service."""
     await hass.http.async_register_static_paths(
         [StaticPathConfig(FRONTEND_URL, str(FRONTEND_DIR), cache_headers=False)]
     )
+
+    async def export_dashboard(call: ServiceCall) -> ServiceResponse:
+        return _export_dashboard(call.hass, call.data)
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_EXPORT_DASHBOARD,
+        export_dashboard,
+        schema=EXPORT_DASHBOARD_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
     return True
+
+
+def _export_dashboard(hass: HomeAssistant, data: dict[str, str]) -> ServiceResponse:
+    """Dashboard YAML built from the entities that really exist.
+
+    Entity ids come from the entity registry, so the result is right in every
+    Home Assistant language and after renames.
+    """
+    entries = [
+        entry
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if entry.state is ConfigEntryState.LOADED
+    ]
+    wanted = data.get(ATTR_CONFIG_ENTRY)
+    if wanted is not None:
+        entries = [entry for entry in entries if entry.entry_id == wanted]
+    if not entries:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="no_installation"
+        )
+    if len(entries) > 1:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="choose_installation"
+        )
+
+    entry = entries[0]
+    registry = er.async_get(hass)
+    entities = ids_from_registry(
+        entry.entry_id,
+        (
+            (item.unique_id, item.entity_id)
+            for item in er.async_entries_for_config_entry(registry, entry.entry_id)
+            if item.disabled_by is None
+        ),
+    )
+    simulation = entry.data[CONF_SOURCE_MODE] == SourceMode.SIMULATION
+    language = data.get(ATTR_LANGUAGE) or language_for(hass.config.language)
+    return {
+        "installation": entry.title,
+        "language": language,
+        "yaml": render_entities(entities, simulation=simulation, language=language),
+    }
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: SzychEmsConfigEntry) -> bool:

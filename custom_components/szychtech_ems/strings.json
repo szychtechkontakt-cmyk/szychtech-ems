@@ -163,6 +163,28 @@
   "exceptions": {
     "invalid_preference": {
       "message": "Invalid setting: {error}"
+    },
+    "no_installation": {
+      "message": "No loaded SzychTech EMS installation was found."
+    },
+    "choose_installation": {
+      "message": "There is more than one installation. Choose one in the config_entry field."
+    }
+  },
+  "services": {
+    "export_dashboard": {
+      "name": "Export dashboard",
+      "description": "Returns the energy flow dashboard as YAML for an installation, using the entities that really exist. Paste the result into the raw configuration editor of a dashboard.",
+      "fields": {
+        "config_entry": {
+          "name": "Installation",
+          "description": "Needed only when there is more than one installation."
+        },
+        "language": {
+          "name": "Language",
+          "description": "Language of the dashboard texts. Defaults to the Home Assistant language."
+        }
+      }
     }
   },
   "entity": {

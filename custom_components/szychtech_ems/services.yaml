@@ -1,0 +1,14 @@
+export_dashboard:
+  fields:
+    config_entry:
+      required: false
+      selector:
+        config_entry:
+          integration: szychtech_ems
+    language:
+      required: false
+      selector:
+        select:
+          options:
+            - pl
+            - en

@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """Generate the SzychTech EMS energy flow dashboard (native cards, YAML).
 
-Entity ids depend on the installation name, the data source and the installed
-devices, so the dashboard is generated per installation.
+Entity ids depend on the Home Assistant language, the installation name and
+the installed devices, so the dashboard is generated per installation. With a
+config directory the ids are read from the entity registry (exact); without
+one they are derived from names and assume an English Home Assistant.
+
+Inside Home Assistant the service szychtech_ems.export_dashboard does the same
+and needs no file access.
 
 Examples:
     # Detect the installation from a Home Assistant config directory
@@ -57,6 +62,24 @@ def find_entry(config_dir: Path, title: str | None) -> dict[str, Any] | None:
     return ours[0] if ours else None
 
 
+def registry_entities(config_dir: Path, entry_id: str) -> list[tuple[str, str]]:
+    """(unique_id, entity_id) of an entry's entities from the entity registry."""
+    path = config_dir / ".storage" / "core.entity_registry"
+    if not path.is_file():
+        return []
+    try:
+        items = json.loads(path.read_text(encoding="utf-8"))["data"]["entities"]
+    except (OSError, ValueError, KeyError):
+        return []
+    return [
+        (item["unique_id"], item["entity_id"])
+        for item in items
+        if item.get("config_entry_id") == entry_id
+        and item.get("platform") == DOMAIN
+        and not item.get("disabled_by")
+    ]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--config", type=Path, help="Home Assistant config dir")
@@ -70,6 +93,7 @@ def main(argv: list[str] | None = None) -> int:
 
     dashboard = _load_dashboard_module()
     name, mode, options = "Dom", "simulation", {}
+    registered: list[tuple[str, str]] = []
 
     if args.config is not None:
         entry = find_entry(args.config, args.name)
@@ -77,19 +101,28 @@ def main(argv: list[str] | None = None) -> int:
             name = entry["title"]
             mode = entry["data"].get("source_mode", mode)
             options = entry.get("options") or {}
+            registered = registry_entities(args.config, entry.get("entry_id", ""))
     if args.name and args.config is None:
         name = args.name
     if args.mode:
         mode = args.mode
 
-    names = dashboard.load_names(INTEGRATION / "strings.json")
-    text = dashboard.render(
-        name,
-        simulation=mode == "simulation",
-        options=options,
-        names=names,
-        language=args.language,
-    )
+    if registered:
+        # Exact: the ids Home Assistant really assigned, in any language.
+        entities = dashboard.ids_from_registry(entry["entry_id"], registered)
+        text = dashboard.render_entities(
+            entities, simulation=mode == "simulation", language=args.language
+        )
+    else:
+        # No registry yet: derive the ids from names (assumes English ids).
+        names = dashboard.load_names(INTEGRATION / "strings.json")
+        text = dashboard.render(
+            name,
+            simulation=mode == "simulation",
+            options=options,
+            names=names,
+            language=args.language,
+        )
 
     if args.out is None:
         sys.stdout.write(text)

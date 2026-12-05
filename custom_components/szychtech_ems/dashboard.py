@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, Final
 
@@ -165,6 +165,35 @@ def energy_keys(options: Mapping[str, Any]) -> list[str]:
     return [*keys, "energy_cost", "savings", "simulation_status"]
 
 
+def ids_from_registry(
+    entry_id: str, entities: Iterable[tuple[str, str]]
+) -> dict[str, str]:
+    """Map entity keys to real entity ids using the entity registry.
+
+    ``entities`` are (unique_id, entity_id) pairs. Unique ids are
+    ``<entry_id>_<key>`` for the main device and
+    ``<entry_id>_simulation_<key>`` for the simulated installation. This is
+    exact whatever the Home Assistant language or the user's renames; the
+    name based ``entity_ids`` below is only a fallback without a registry.
+    """
+    prefix = f"{entry_id}_"
+    simulated = "simulation_"
+    result: dict[str, str] = {}
+    for unique_id, entity_id in entities:
+        if not unique_id.startswith(prefix):
+            continue
+        key = unique_id[len(prefix) :]
+        if key.startswith(simulated):
+            key = key[len(simulated) :]
+        result[key] = entity_id
+    return result
+
+
+def language_for(code: str | None) -> str:
+    """Dashboard language for a Home Assistant language code."""
+    return "pl" if (code or "").lower().startswith("pl") else "en"
+
+
 def entity_ids(
     name: str,
     *,
@@ -174,8 +203,9 @@ def entity_ids(
 ) -> dict[str, str]:
     """Map sensor/select/number keys to the entity ids the integration creates.
 
-    Entity ids are the slug of the device name plus the slug of the English
-    entity name (Home Assistant builds ids from English names).
+    Fallback for use without an entity registry: assumes an English Home
+    Assistant (ids from the slug of the device name plus the slug of the
+    English entity name). Prefer ``ids_from_registry``.
     """
     main = slugify(name)
     simulated = slugify(f"{name} simulation")
@@ -565,6 +595,14 @@ GENERATED_HEADER: Final = (
 )
 
 
+def render_entities(
+    entities: Mapping[str, str], *, simulation: bool, language: str = "pl"
+) -> str:
+    """Dashboard YAML for an entity map (from the registry or from names)."""
+    dashboard = build_dashboard(entities, simulation=simulation, language=language)
+    return to_yaml(dashboard, GENERATED_HEADER)
+
+
 def render(
     name: str,
     *,
@@ -573,7 +611,6 @@ def render(
     names: Mapping[str, Mapping[str, str]],
     language: str = "pl",
 ) -> str:
-    """Dashboard YAML for one installation."""
+    """Dashboard YAML for one installation, entity ids derived from names."""
     entities = entity_ids(name, simulation=simulation, options=options, names=names)
-    dashboard = build_dashboard(entities, simulation=simulation, language=language)
-    return to_yaml(dashboard, GENERATED_HEADER)
+    return render_entities(entities, simulation=simulation, language=language)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,7 @@ import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, CONF_NAME
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -207,3 +209,68 @@ async def test_flow_pictures_are_served_without_login(
     assert response.status == 200
     assert "svg" in response.headers["Content-Type"]
     assert "<svg" in await response.text()
+
+
+# --- export_dashboard service ---------------------------------------------
+
+ENTITY_PATTERN = re.compile(r"\b(?:sensor|select|number)\.[a-z0-9_]+")
+
+
+async def _export(hass: HomeAssistant, **data: str) -> Any:
+    return await hass.services.async_call(
+        DOMAIN,
+        "export_dashboard",
+        data,
+        blocking=True,
+        return_response=True,
+    )
+
+
+@pytest.mark.parametrize("language", ["en", "pl"])
+async def test_export_service_references_only_existing_entities(
+    hass: HomeAssistant, language: str
+) -> None:
+    """Right in any Home Assistant language: ids come from the registry."""
+    await hass.config.async_update(language=language)
+    await _setup(hass, mode="simulation", options=dict(SIMULATION_DEFAULTS))
+
+    response = await _export(hass)
+
+    wanted = set(ENTITY_PATTERN.findall(response["yaml"]))
+    assert len(wanted) > 20
+    assert [e for e in sorted(wanted) if hass.states.get(e) is None] == []
+    assert response["installation"] == "Dom"
+    assert response["language"] == language
+    assert ("Przepływ energii" in response["yaml"]) == (language == "pl")
+
+
+async def test_export_service_for_real_sensors(hass: HomeAssistant) -> None:
+    _set_real_states(hass)
+    await _setup(hass, mode="ha_entities", options=REAL_OPTIONS)
+
+    response = await _export(hass, language="en")
+
+    wanted = set(ENTITY_PATTERN.findall(response["yaml"]))
+    assert [e for e in sorted(wanted) if hass.states.get(e) is None] == []
+    assert "simulation" not in response["yaml"]
+    assert "sensor.dom_pv_power" in wanted
+
+
+async def test_export_service_needs_an_unambiguous_installation(
+    hass: HomeAssistant,
+) -> None:
+    with pytest.raises(ServiceValidationError):
+        await _export(hass)  # nothing set up
+
+    first = await _setup(hass, mode="simulation", options=dict(SIMULATION_DEFAULTS))
+    second = await _setup(
+        hass, mode="simulation", options=dict(SIMULATION_DEFAULTS), name="Garaż"
+    )
+    with pytest.raises(ServiceValidationError):
+        await _export(hass)  # two installations: must choose
+
+    chosen = await _export(hass, config_entry=second.entry_id)
+    assert chosen["installation"] == "Garaż"
+    assert "sensor.garaz_status" in chosen["yaml"]
+    other = await _export(hass, config_entry=first.entry_id)
+    assert other["installation"] == "Dom"

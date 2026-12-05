@@ -19,20 +19,22 @@ that appear while energy flows, battery charge, the current recommendation
 with its explanation, strategy and settings, history and (in simulation)
 energy and savings.
 
-Entity ids depend on the installation name, so the dashboard is generated:
+Entity ids depend on your Home Assistant language, the installation name and
+the devices you have, so the dashboard is generated for your installation
+from the entities that really exist:
 
-```bash
-python scripts/make_dashboard.py --name Dom --mode simulation --out dashboard.yaml
-# or detect the installation from a Home Assistant config directory:
-python scripts/make_dashboard.py --config /config --out dashboard.yaml
-```
+1. *Developer tools -> Actions*, choose **SzychTech EMS: Export dashboard**
+   and run it (with more than one installation, pick one).
+2. Copy the `yaml` value from the response.
+3. *Settings -> Dashboards -> Add dashboard*, open it, three-dot menu
+   *Edit dashboard -> Raw configuration editor*, paste and save.
 
-Then create a dashboard in *Settings -> Dashboards*, open it, use the
-three-dot menu *Edit dashboard -> Raw configuration editor* and paste the
-file. `docs/dashboard_example.yaml` is an example for a simulated
-installation named "Dom". With your own sensors the same dashboard works:
-the integration publishes normalised sensors (W, % and fixed signs) under the
-same names, whatever units or signs your devices use.
+Without access to the UI (development), `scripts/make_dashboard.py --config
+/config --out dashboard.yaml` does the same from a config directory.
+`docs/dashboard_example.yaml` is an example for a simulated installation named
+"Dom" in an English Home Assistant. With your own sensors the same dashboard
+works: the integration publishes normalised sensors (W, % and fixed signs)
+under the same names, whatever units or signs your devices use.
 
 ## Design principles
 

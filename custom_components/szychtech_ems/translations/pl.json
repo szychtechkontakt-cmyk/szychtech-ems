@@ -163,6 +163,28 @@
   "exceptions": {
     "invalid_preference": {
       "message": "Nieprawidłowe ustawienie: {error}"
+    },
+    "no_installation": {
+      "message": "Nie znaleziono załadowanej instalacji SzychTech EMS."
+    },
+    "choose_installation": {
+      "message": "Istnieje więcej niż jedna instalacja. Wybierz jedną w polu config_entry."
+    }
+  },
+  "services": {
+    "export_dashboard": {
+      "name": "Eksportuj dashboard",
+      "description": "Zwraca dashboard przepływów energii jako YAML dla wybranej instalacji, z użyciem encji, które naprawdę istnieją. Wklej wynik do edytora surowej konfiguracji dashboardu.",
+      "fields": {
+        "config_entry": {
+          "name": "Instalacja",
+          "description": "Potrzebne tylko wtedy, gdy instalacji jest więcej niż jedna."
+        },
+        "language": {
+          "name": "Język",
+          "description": "Język tekstów w dashboardzie. Domyślnie język Home Assistant."
+        }
+      }
     }
   },
   "entity": {

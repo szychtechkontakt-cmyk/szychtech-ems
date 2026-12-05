@@ -321,3 +321,97 @@ def test_script_defaults_without_a_config_dir(tmp_path: Path) -> None:
     assert _script().main(["--out", str(out)]) == 0
     assert "sensor.dom_simulation_pv_power" in out.read_text(encoding="utf-8")
     assert re.search(r"^views:", out.read_text(encoding="utf-8"), re.MULTILINE)
+
+
+# --- entity registry (exact ids, any Home Assistant language) -------------------------
+
+ENTRY_ID = "01HXYZENTRY"
+# Ids as a Polish Home Assistant really created them (taken from a dev instance).
+POLISH_REGISTRY = [
+    (f"{ENTRY_ID}_status", "sensor.szychtech_ems_status"),
+    (f"{ENTRY_ID}_recommendation", "sensor.szychtech_ems_rekomendacja"),
+    (f"{ENTRY_ID}_safety_check", "sensor.szychtech_ems_kontrola_bezpieczenstwa"),
+    (f"{ENTRY_ID}_strategy", "select.szychtech_ems_strategia"),
+    (f"{ENTRY_ID}_reserve_soc", "number.szychtech_ems_rezerwa_baterii"),
+    (f"{ENTRY_ID}_cheap_price", "number.szychtech_ems_prog_taniej_energii"),
+    (f"{ENTRY_ID}_expensive_price", "number.szychtech_ems_prog_drogiej_energii"),
+    (
+        f"{ENTRY_ID}_recommended_battery_power",
+        "sensor.szychtech_ems_zalecana_moc_baterii",
+    ),
+    (f"{ENTRY_ID}_simulation_pv_power", "sensor.szychtech_ems_symulacja_moc_pv"),
+    (
+        f"{ENTRY_ID}_simulation_load_power",
+        "sensor.szychtech_ems_symulacja_zuzycie_domu",
+    ),
+    (f"{ENTRY_ID}_simulation_grid_power", "sensor.szychtech_ems_symulacja_moc_sieci"),
+    (
+        f"{ENTRY_ID}_simulation_battery_soc",
+        "sensor.szychtech_ems_symulacja_naladowanie_baterii",
+    ),
+    (
+        f"{ENTRY_ID}_simulation_simulation_status",
+        "sensor.szychtech_ems_symulacja_status_symulacji",
+    ),
+    ("OTHERENTRY_status", "sensor.other_status"),
+]
+
+
+def test_ids_from_registry_maps_keys_to_the_real_ids() -> None:
+    mapping = dashboard.ids_from_registry(ENTRY_ID, POLISH_REGISTRY)
+    assert mapping["pv_power"] == "sensor.szychtech_ems_symulacja_moc_pv"
+    assert mapping["status"] == "sensor.szychtech_ems_status"
+    assert mapping["simulation_status"].endswith("status_symulacji")
+    assert mapping["strategy"] == "select.szychtech_ems_strategia"
+    assert "sensor.other_status" not in mapping.values()  # another entry
+
+
+def test_dashboard_from_a_polish_registry_references_only_those_ids() -> None:
+    mapping = dashboard.ids_from_registry(ENTRY_ID, POLISH_REGISTRY)
+    result = dashboard.build_dashboard(mapping, simulation=True, language="pl")
+    referenced = dashboard.collect_entities(result)
+    assert referenced
+    assert referenced <= set(mapping.values())
+    # The name based fallback would have guessed English ids that do not exist.
+    guessed = set(ids("SzychTech EMS").values())
+    assert not guessed & referenced
+
+
+def test_language_for() -> None:
+    assert dashboard.language_for("pl") == "pl"
+    assert dashboard.language_for("pl-PL") == "pl"
+    assert dashboard.language_for("de") == "en"
+    assert dashboard.language_for(None) == "en"
+
+
+def test_script_prefers_the_entity_registry(tmp_path: Path) -> None:
+    storage = tmp_path / ".storage"
+    storage.mkdir()
+    entry = {
+        "entry_id": ENTRY_ID,
+        "domain": "szychtech_ems",
+        "title": "SzychTech EMS",
+        "data": {"source_mode": "simulation"},
+        "options": {},
+    }
+    (storage / "core.config_entries").write_text(
+        json.dumps({"data": {"entries": [entry]}}), encoding="utf-8"
+    )
+    registry = [
+        {
+            "unique_id": unique_id,
+            "entity_id": entity_id,
+            "platform": "szychtech_ems",
+            "config_entry_id": ENTRY_ID if unique_id.startswith(ENTRY_ID) else "x",
+        }
+        for unique_id, entity_id in POLISH_REGISTRY
+    ]
+    (storage / "core.entity_registry").write_text(
+        json.dumps({"data": {"entities": registry}}), encoding="utf-8"
+    )
+    out = tmp_path / "flow.yaml"
+
+    assert _script().main(["--config", str(tmp_path), "--out", str(out)]) == 0
+    text = out.read_text(encoding="utf-8")
+    assert "sensor.szychtech_ems_symulacja_moc_pv" in text
+    assert "sensor.szychtech_ems_simulation_pv_power" not in text
