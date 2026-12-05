@@ -271,6 +271,7 @@ async def test_export_service_needs_an_unambiguous_installation(
 
     chosen = await _export(hass, config_entry=second.entry_id)
     assert chosen["installation"] == "Garaż"
-    assert "sensor.garaz_status" in chosen["yaml"]
+    assert "sensor.garaz_recommendation" in chosen["yaml"]
+    assert "sensor.dom_recommendation" not in chosen["yaml"]
     other = await _export(hass, config_entry=first.entry_id)
     assert other["installation"] == "Dom"
