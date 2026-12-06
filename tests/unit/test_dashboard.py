@@ -390,6 +390,50 @@ def test_every_strategy_is_described_and_the_selected_one_marked() -> None:
         assert f"'{key}') %}}" in card
 
 
+@pytest.mark.parametrize(
+    ("simulation", "strategy", "stop", "mode", "expected"),
+    [
+        (True, "market", "off", "simulated_control", "jest wymuszana na"),
+        (True, "market", "on", "monitoring", "Zatrzymaj EMS"),
+        (True, "market", "off", "monitoring", "tylko zaleca"),
+        (True, "cost", "off", "simulated_control", "nie używa rezerwy"),
+        (False, "reserve", "off", "monitoring", "w falowniku"),
+    ],
+)
+def test_reserve_card_says_why_the_reserve_is_not_enforced(
+    simulation: bool, strategy: str, stop: str, mode: str, expected: str
+) -> None:
+    jinja2 = pytest.importorskip("jinja2")
+    entities = {
+        key: f"x.{key}"
+        for key in (
+            "strategy",
+            "manual_stop",
+            "control_mode",
+            "battery_soc",
+            "reserve_soc",
+        )
+    }
+    states = {
+        "x.strategy": strategy,
+        "x.manual_stop": stop,
+        "x.control_mode": mode,
+        "x.battery_soc": "20",
+        "x.reserve_soc": "61",
+    }
+    card = dashboard.reserve_status(entities, dashboard.TEXTS["pl"], simulation)
+    text = (
+        jinja2.Environment()
+        .from_string(card["content"])
+        .render(
+            states=states.__getitem__,
+            is_state=lambda entity, value: states[entity] == value,
+        )
+    )
+    assert expected in text
+    assert "poniżej rezerwy" in text
+
+
 def test_settings_have_descriptive_names() -> None:
     entities_card = next(c for c in all_cards(build()) if c["type"] == "entities")
     names = [row["name"] for row in entities_card["entities"]]

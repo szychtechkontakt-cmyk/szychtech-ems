@@ -14,6 +14,8 @@ wersjonowanie zgodne z [SemVer](https://semver.org/lang/pl/).
 ### Dodane
 
 - Opisy działania strategii na pulpicie.
+- Informacja przy rezerwie baterii, czy jest teraz wymuszana, a jeśli nie, to
+  dlaczego.
 
 ## [0.1.0] - 2026-12-06
 

@@ -401,6 +401,10 @@ views:
             grid_options:
               columns: full
           - type: markdown
+            content: "{% set why = [] %}\n{% if states('select.dom_strategy') in ['self_consumption', 'cost', 'ev_priority'] %}{% set why = why + ['Wybrana strategia nie używa rezerwy.'] %}{% endif %}\n{% if is_state('switch.dom_stop_ems', 'on') %}{% set why = why + ['Włączone jest Zatrzymaj EMS.'] %}{% endif %}\n{% if not is_state('select.dom_control_mode', 'simulated_control') %}{% set why = why + ['Tryb sterowania to nie Sterowanie symulowane, więc EMS tylko zaleca.'] %}{% endif %}\n{% if why %}<ha-alert alert-type=\"warning\" title=\"Rezerwa baterii nie jest teraz wymuszana\">{{ why | join(' ') }}</ha-alert>{% else %}<ha-alert alert-type=\"success\">Rezerwa baterii jest wymuszana na symulacji.</ha-alert>{% endif %}\n{% if states('sensor.dom_simulation_battery_charge') | float(100) < states('number.dom_battery_reserve') | float(0) %}\nBateria jest poniżej rezerwy. Sama rezerwa jej nie doładuje: zrobi to nadwyżka słońca albo opłacalny zakup prądu.\n{% endif %}"
+            grid_options:
+              columns: full
+          - type: markdown
             content: "Przy taryfie strefowej progi **tania** i **droga** nie są używane: EMS bierze ceny stref z karty **Taryfa i koszty** (chyba że cena zakupu to RCE plus narzut)."
             grid_options:
               columns: full

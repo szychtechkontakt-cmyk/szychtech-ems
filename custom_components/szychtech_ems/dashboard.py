@@ -142,6 +142,20 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
             "przełącznik **Zatrzymaj EMS** blokuje każde sterowanie."
         ),
         "settings": "Ustawienia optymalizacji",
+        "reserve_off": "Rezerwa baterii nie jest teraz wymuszana",
+        "reserve_on": "Rezerwa baterii jest wymuszana na symulacji.",
+        "reserve_why_strategy": "Wybrana strategia nie używa rezerwy.",
+        "reserve_why_stop": "Włączone jest Zatrzymaj EMS.",
+        "reserve_why_mode": (
+            "Tryb sterowania to nie Sterowanie symulowane, więc EMS tylko zaleca."
+        ),
+        "reserve_why_hardware": (
+            "EMS nie steruje sprzętem: ustaw minimalny poziom w falowniku."
+        ),
+        "reserve_below": (
+            "Bateria jest poniżej rezerwy. Sama rezerwa jej nie doładuje: zrobi "
+            "to nadwyżka słońca albo opłacalny zakup prądu."
+        ),
         "settings_zone_note": (
             "Przy taryfie strefowej progi **tania** i **droga** nie są używane: "
             "EMS bierze ceny stref z karty **Taryfa i koszty** (chyba że cena "
@@ -259,6 +273,20 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
             "switch blocks all control."
         ),
         "settings": "Optimisation settings",
+        "reserve_off": "The battery reserve is not enforced now",
+        "reserve_on": "The battery reserve is enforced in the simulation.",
+        "reserve_why_strategy": "The selected strategy does not use the reserve.",
+        "reserve_why_stop": "Stop EMS is on.",
+        "reserve_why_mode": (
+            "The control mode is not Simulated control, so the EMS only recommends."
+        ),
+        "reserve_why_hardware": (
+            "The EMS controls no hardware: set the minimum level in the inverter."
+        ),
+        "reserve_below": (
+            "The battery is below the reserve. The reserve does not recharge it: "
+            "solar surplus or a profitable purchase will."
+        ),
         "settings_zone_note": (
             "With a zone tariff the **cheap** and **expensive** thresholds are not "
             "used: the EMS takes the zone prices from **Tariff and costs** (unless "
@@ -470,6 +498,51 @@ def strategy_section(entity: str, language: str) -> dict[str, Any]:
             }
         )
     return {"type": "grid", "column_span": 4, "cards": cards}
+
+
+# Strategies that do not keep the outage reserve (see Optimizer._floor_soc).
+NO_RESERVE_STRATEGIES: Final = ("self_consumption", "cost", "ev_priority")
+
+
+def reserve_status(
+    e: Mapping[str, str], t: Mapping[str, str], simulation: bool
+) -> dict[str, Any]:
+    """Card saying whether the reserve is enforced now, and if not, why."""
+    lines = ["{% set why = [] %}"]
+
+    def reason(condition: str, text: str) -> None:
+        lines.append(
+            f"{{% if {condition} %}}{{% set why = why + ['{t[text]}'] %}}{{% endif %}}"
+        )
+
+    strategies = ", ".join(f"'{s}'" for s in NO_RESERVE_STRATEGIES)
+    reason(f"states('{e['strategy']}') in [{strategies}]", "reserve_why_strategy")
+    if not simulation:
+        reason("true", "reserve_why_hardware")
+    else:
+        if "manual_stop" in e:
+            reason(f"is_state('{e['manual_stop']}', 'on')", "reserve_why_stop")
+        if "control_mode" in e:
+            reason(
+                f"not is_state('{e['control_mode']}', 'simulated_control')",
+                "reserve_why_mode",
+            )
+    lines.append(
+        "{% if why %}"
+        f'<ha-alert alert-type="warning" title="{t["reserve_off"]}">'
+        "{{ why | join(' ') }}</ha-alert>"
+        "{% else %}"
+        f'<ha-alert alert-type="success">{t["reserve_on"]}</ha-alert>'
+        "{% endif %}"
+    )
+    if "battery_soc" in e:
+        lines.append(
+            f"{{% if states('{e['battery_soc']}') | float(100) < "
+            f"states('{e['reserve_soc']}') | float(0) %}}\n"
+            f"{t['reserve_below']}\n"
+            "{% endif %}"
+        )
+    return {"type": "markdown", "content": "\n".join(lines)}
 
 
 # --- naming --------------------------------------------------------------------
@@ -1075,6 +1148,8 @@ def build_dashboard(
                     {"type": "entities", "title": t["settings"], "entities": settings}
                 )
             )
+            if "reserve_soc" in e and "strategy" in e:
+                rec_cards.append(_full(reserve_status(e, t, simulation)))
             if "tariff_mode" in e:
                 rec_cards.append(
                     _full({"type": "markdown", "content": t["settings_zone_note"]})
