@@ -90,8 +90,10 @@ class ControlModeSelect(SzychEmsEntity, SelectEntity, RestoreEntity):
         await super().async_added_to_hass()
         last = await self.async_get_last_state()
         if last is not None and last.state in {m.value for m in SELECTABLE_MODES}:
+            # No refresh here: the stop switch may not be restored yet, so
+            # commands are processed only after every entity has its state
+            # back (see async_setup_entry in __init__.py).
             self.coordinator.set_control_mode(ControlMode(last.state))
-            await self.coordinator.async_refresh()
 
     async def async_select_option(self, option: str) -> None:
         self.coordinator.set_control_mode(ControlMode(option))
