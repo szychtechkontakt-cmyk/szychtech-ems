@@ -25,6 +25,7 @@ from custom_components.szychtech_ems.const import (
 from custom_components.szychtech_ems.engine.adapters import CommandKind
 from custom_components.szychtech_ems.engine.control import ControlMode
 from custom_components.szychtech_ems.engine.optimizer import Strategy
+from custom_components.szychtech_ems.engine.reasons import ReasonCode
 
 MODE = "select.dom_control_mode"
 STOP = "switch.dom_stop_ems"
@@ -254,10 +255,14 @@ async def test_the_log_starts_with_the_restored_settings(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
     events = async_capture_events(hass, "szychtech_ems_recommendation")
-    mock_restore_cache(hass, [State("select.dom_strategy", "reserve")])
+    mock_restore_cache(hass, [State("select.dom_strategy", "cost")])
     entry = await _setup(hass, freezer)
 
     plan = entry.runtime_data.data.plan
     assert plan is not None
-    assert plan.strategy is Strategy.RESERVE
-    assert len(events) == 1  # nothing computed with the default strategy
+    assert plan.strategy is Strategy.COST
+    assert plan.primary is not None
+    # At night the default strategy discharges and the cost strategy does not:
+    # an event here would mean the default plan was logged first.
+    assert plan.primary.reason is not ReasonCode.DISCHARGE_TO_COVER_LOAD
+    assert events == []
