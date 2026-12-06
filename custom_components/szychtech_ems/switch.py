@@ -44,12 +44,14 @@ class ManualStopSwitch(SzychEmsEntity, SwitchEntity, RestoreEntity):
         last = await self.async_get_last_state()
         if last is not None and last.state == STATE_ON:
             self.coordinator.set_stopped(True)
-            await self.coordinator.async_request_refresh()
+            await self.coordinator.async_refresh()
 
+    # A stop must act immediately, so these use the direct refresh, not the
+    # debounced request_refresh (which can postpone the update by seconds).
     async def async_turn_on(self, **kwargs: Any) -> None:
         self.coordinator.set_stopped(True)
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         self.coordinator.set_stopped(False)
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_refresh()

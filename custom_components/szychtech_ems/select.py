@@ -91,8 +91,9 @@ class ControlModeSelect(SzychEmsEntity, SelectEntity, RestoreEntity):
         last = await self.async_get_last_state()
         if last is not None and last.state in {m.value for m in SELECTABLE_MODES}:
             self.coordinator.set_control_mode(ControlMode(last.state))
-            await self.coordinator.async_request_refresh()
+            await self.coordinator.async_refresh()
 
     async def async_select_option(self, option: str) -> None:
         self.coordinator.set_control_mode(ControlMode(option))
-        await self.coordinator.async_request_refresh()
+        # Not the debounced request_refresh: a mode change must take effect now.
+        await self.coordinator.async_refresh()
