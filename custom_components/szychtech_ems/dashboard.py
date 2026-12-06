@@ -31,10 +31,20 @@ DASHBOARD_FILENAME: Final = "szychtech_energy_flow.yaml"
 # Width : height of the flow diagram (flow_svg.LANDSCAPE and flow_svg.PORTRAIT).
 FLOW_ASPECT_RATIO: Final = "1000:700"
 FLOW_ASPECT_RATIO_PORTRAIT: Final = "600:1000"
-# Below this width the phone (portrait) diagram is shown instead of the wide one.
+# Screen classes (viewport width). Phones get the tall diagram. On large
+# screens the wide diagram takes two thirds of its section with the legend
+# beside it, so that the whole picture fits the screen without scrolling; on
+# medium screens it is full width with the legend below.
 PHONE_MAX_WIDTH_PX: Final = 600
+LARGE_MIN_WIDTH_PX: Final = 1100
 PHONE_QUERY: Final = f"(max-width: {PHONE_MAX_WIDTH_PX}px)"
-WIDE_QUERY: Final = f"(min-width: {PHONE_MAX_WIDTH_PX + 1}px)"
+MEDIUM_QUERY: Final = (
+    f"(min-width: {PHONE_MAX_WIDTH_PX + 1}px) and "
+    f"(max-width: {LARGE_MIN_WIDTH_PX - 1}px)"
+)
+LARGE_QUERY: Final = f"(min-width: {LARGE_MIN_WIDTH_PX}px)"
+# Columns (of 12) of the wide diagram on large screens; the legend gets the rest.
+LARGE_PICTURE_COLUMNS: Final = 8
 
 # Option names, kept in sync with const.py by tests/unit/test_dashboard.py.
 OPT_BATTERY_CAPACITY: Final = "battery_capacity_kwh"
@@ -542,17 +552,48 @@ def flow_card(
     return card
 
 
-def diagram_cards(e: Mapping[str, str]) -> list[dict[str, Any]]:
-    """The wide diagram, plus the phone variant on narrow screens if it exists."""
+def _shown_on(card: dict[str, Any], media_query: str) -> dict[str, Any]:
+    return {
+        **card,
+        "visibility": [{"condition": "screen", "media_query": media_query}],
+    }
+
+
+def flow_block(
+    e: Mapping[str, str], t: Mapping[str, str], simulation: bool
+) -> list[dict[str, Any]]:
+    """The diagram with its legend, laid out for the screen class.
+
+    Three variants share the section; the visibility conditions leave exactly
+    one on screen: tall diagram for phones, wide diagram with the legend below
+    on medium screens, and a smaller wide diagram with the legend beside it on
+    large screens (so the whole picture fits without scrolling).
+    """
+    texts = [{"type": "markdown", "content": t["legend"]}]
+    if simulation:
+        texts.append({"type": "markdown", "content": t["simulated_note"]})
+
     if "flow_diagram_portrait" not in e:
-        return [flow_card(e["flow_diagram"])]
+        return [_full(flow_card(e["flow_diagram"])), *(_full(c) for c in texts)]
+
+    def variant(
+        picture: dict[str, Any], picture_columns: int | None, query: str
+    ) -> list[dict[str, Any]]:
+        side = COLUMNS_PER_SPAN - picture_columns if picture_columns else None
+        cards = [
+            _full(picture)
+            if picture_columns is None
+            else _cols(picture, picture_columns)
+        ]
+        cards += [_full(c) if side is None else _cols(c, side) for c in texts]
+        return [_shown_on(card, query) for card in cards]
+
+    wide = flow_card(e["flow_diagram"])
+    tall = flow_card(e["flow_diagram_portrait"], FLOW_ASPECT_RATIO_PORTRAIT)
     return [
-        flow_card(e["flow_diagram"], media_query=WIDE_QUERY),
-        flow_card(
-            e["flow_diagram_portrait"],
-            FLOW_ASPECT_RATIO_PORTRAIT,
-            media_query=PHONE_QUERY,
-        ),
+        *variant(tall, None, PHONE_QUERY),
+        *variant(wide, None, MEDIUM_QUERY),
+        *variant(wide, LARGE_PICTURE_COLUMNS, LARGE_QUERY),
     ]
 
 
@@ -615,19 +656,14 @@ def build_dashboard(
         _heading(t["title"], "mdi:leaf-circle", badges=badges),
         _full({"type": "markdown", "content": f"**{t['tagline']}**  \n{t['hero']}"}),
     ]
-    sections.append({"type": "grid", "column_span": 4, "cards": hero_cards})
+    hero_section = {"type": "grid", "column_span": 4, "cards": hero_cards}
 
-    # The flow diagram, wide enough for large captions, and its legend.
+    # The flow diagram comes first, so it starts at the top of the screen.
     if "flow_diagram" in e:
         flow_cards: list[dict[str, Any]] = [
             _heading(t["flow"], "mdi:transmission-tower"),
-            *(_full(card) for card in diagram_cards(e)),
-            _full({"type": "markdown", "content": t["legend"]}),
+            *flow_block(e, t, simulation),
         ]
-        if simulation:
-            flow_cards.append(
-                _full({"type": "markdown", "content": t["simulated_note"]})
-            )
         sections.append({"type": "grid", "column_span": 3, "cards": flow_cards})
 
     # Key values with 24 hour trend lines, in a narrow column beside it.
@@ -653,6 +689,7 @@ def build_dashboard(
         if key in e
     ]
     sections.append({"type": "grid", "column_span": 1, "cards": now_cards})
+    sections.append(hero_section)
 
     # Recommendation with its reason, in words.
     if "recommendation" in e:

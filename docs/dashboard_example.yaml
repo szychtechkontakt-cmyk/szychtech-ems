@@ -12,51 +12,12 @@ views:
     theme: SzychTech
     sections:
       - type: grid
-        column_span: 4
-        cards:
-          - type: heading
-            heading: "SzychTech EMS"
-            heading_style: title
-            icon: mdi:leaf-circle
-            badges:
-              - type: entity
-                entity: sensor.dom_status
-                show_state: true
-                show_icon: true
-              - type: entity
-                entity: sensor.dom_operating_mode
-                show_state: true
-                show_icon: true
-              - type: entity
-                entity: sensor.dom_data_source
-                show_state: true
-                show_icon: true
-          - type: markdown
-            content: "**Magazynuj. Zarządzaj. Wykorzystuj.**  \nPrzepływy mocy na żywo, rekomendacje optymalizatora i oszczędności w jednym miejscu. EMS pracuje w trybie monitorowania: nie steruje żadnym urządzeniem."
-            grid_options:
-              columns: full
-      - type: grid
         column_span: 3
         cards:
           - type: heading
             heading: "Przepływ energii"
             heading_style: title
             icon: mdi:transmission-tower
-          - type: picture-entity
-            entity: image.dom_energy_flow_diagram
-            show_name: false
-            show_state: false
-            fit_mode: contain
-            aspect_ratio: "1000:700"
-            tap_action:
-              action: none
-            hold_action:
-              action: none
-            visibility:
-              - condition: screen
-                media_query: "(min-width: 601px)"
-            grid_options:
-              columns: full
           - type: picture-entity
             entity: image.dom_energy_flow_diagram_phone
             show_name: false
@@ -67,19 +28,83 @@ views:
               action: none
             hold_action:
               action: none
+            grid_options:
+              columns: full
             visibility:
               - condition: screen
                 media_query: "(max-width: 600px)"
-            grid_options:
-              columns: full
           - type: markdown
             content: "Grubość wstęgi odpowiada mocy, a cząsteczki płyną od źródła do odbiorcy. **Autonomia domu** to część zużycia pokryta bez poboru z sieci, **autokonsumpcja PV** to część produkcji wykorzystana na miejscu."
             grid_options:
               columns: full
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 600px)"
           - type: markdown
             content: "Wszystkie wartości są symulowane: system działa bez sprzętu."
             grid_options:
               columns: full
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 600px)"
+          - type: picture-entity
+            entity: image.dom_energy_flow_diagram
+            show_name: false
+            show_state: false
+            fit_mode: contain
+            aspect_ratio: "1000:700"
+            tap_action:
+              action: none
+            hold_action:
+              action: none
+            grid_options:
+              columns: full
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 601px) and (max-width: 1099px)"
+          - type: markdown
+            content: "Grubość wstęgi odpowiada mocy, a cząsteczki płyną od źródła do odbiorcy. **Autonomia domu** to część zużycia pokryta bez poboru z sieci, **autokonsumpcja PV** to część produkcji wykorzystana na miejscu."
+            grid_options:
+              columns: full
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 601px) and (max-width: 1099px)"
+          - type: markdown
+            content: "Wszystkie wartości są symulowane: system działa bez sprzętu."
+            grid_options:
+              columns: full
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 601px) and (max-width: 1099px)"
+          - type: picture-entity
+            entity: image.dom_energy_flow_diagram
+            show_name: false
+            show_state: false
+            fit_mode: contain
+            aspect_ratio: "1000:700"
+            tap_action:
+              action: none
+            hold_action:
+              action: none
+            grid_options:
+              columns: 8
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 1100px)"
+          - type: markdown
+            content: "Grubość wstęgi odpowiada mocy, a cząsteczki płyną od źródła do odbiorcy. **Autonomia domu** to część zużycia pokryta bez poboru z sieci, **autokonsumpcja PV** to część produkcji wykorzystana na miejscu."
+            grid_options:
+              columns: 4
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 1100px)"
+          - type: markdown
+            content: "Wszystkie wartości są symulowane: system działa bez sprzętu."
+            grid_options:
+              columns: 4
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 1100px)"
       - type: grid
         column_span: 1
         cards:
@@ -157,6 +182,30 @@ views:
               - type: trend-graph
                 hours_to_show: 24
             features_position: bottom
+            grid_options:
+              columns: full
+      - type: grid
+        column_span: 4
+        cards:
+          - type: heading
+            heading: "SzychTech EMS"
+            heading_style: title
+            icon: mdi:leaf-circle
+            badges:
+              - type: entity
+                entity: sensor.dom_status
+                show_state: true
+                show_icon: true
+              - type: entity
+                entity: sensor.dom_operating_mode
+                show_state: true
+                show_icon: true
+              - type: entity
+                entity: sensor.dom_data_source
+                show_state: true
+                show_icon: true
+          - type: markdown
+            content: "**Magazynuj. Zarządzaj. Wykorzystuj.**  \nPrzepływy mocy na żywo, rekomendacje optymalizatora i oszczędności w jednym miejscu. EMS pracuje w trybie monitorowania: nie steruje żadnym urządzeniem."
             grid_options:
               columns: full
       - type: grid

@@ -173,27 +173,89 @@ def test_dashboard_is_a_sections_view_with_the_flow_image() -> None:
     view = result["views"][0]
     assert view["type"] == "sections"
     cards = all_cards(result)
-    picture = next(c for c in cards if c["type"] == "picture-entity")
-    assert picture["entity"] == "image.dom_energy_flow_diagram"
-    assert picture["fit_mode"] == "contain"  # never cropped
-    assert picture["show_name"] is False
-    assert picture["show_state"] is False
-    assert picture["aspect_ratio"] == f"{flow_svg.WIDTH}:{flow_svg.HEIGHT}"
+    wide = [c for c in pictures_of(result) if c["entity"] == WIDE_ENTITY]
+    assert wide  # drawn once per screen class that uses the wide diagram
+    for picture in wide:
+        assert picture["fit_mode"] == "contain"  # never cropped
+        assert picture["show_name"] is False
+        assert picture["show_state"] is False
+        assert picture["aspect_ratio"] == f"{flow_svg.WIDTH}:{flow_svg.HEIGHT}"
     assert any(c["type"] == "gauge" for c in cards)
     assert any(c["type"] == "history-graph" for c in cards)
     assert result["title"].endswith("(symulacja)")
 
 
-def test_the_diagram_gets_the_widest_section() -> None:
-    sections = build()["views"][0]["sections"]
-    flow = next(
-        s for s in sections if any(c["type"] == "picture-entity" for c in s["cards"])
+WIDE_ENTITY = "image.dom_energy_flow_diagram"
+PHONE_ENTITY = "image.dom_energy_flow_diagram_phone"
+
+
+def pictures_of(result: dict[str, Any]) -> list[dict[str, Any]]:
+    return [c for c in all_cards(result) if c["type"] == "picture-entity"]
+
+
+def flow_section(result: dict[str, Any]) -> dict[str, Any]:
+    return next(
+        s
+        for s in result["views"][0]["sections"]
+        if any(c["type"] == "picture-entity" for c in s["cards"])
     )
-    assert flow["column_span"] == 3  # large captions, nothing cramped
-    # The diagram must fill its whole multi-column section, not one sub-column.
-    for card in flow["cards"]:
-        if card["type"] != "heading":  # headings always span the section
-            assert card["grid_options"]["columns"] == "full"
+
+
+def variants(section: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    """The cards of the flow section grouped by the screen class they show on."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for card in section["cards"]:
+        if card["type"] == "heading":  # headings always span the section
+            continue
+        groups.setdefault(card["visibility"][0]["media_query"], []).append(card)
+    return groups
+
+
+def test_the_diagram_section_comes_first_so_it_starts_at_the_top() -> None:
+    result = build()
+    first = result["views"][0]["sections"][0]
+    assert first == flow_section(result)
+    assert first["column_span"] == 3  # large captions, nothing cramped
+
+
+def test_each_screen_class_gets_exactly_one_variant_of_the_diagram() -> None:
+    groups = variants(flow_section(build()))
+    assert set(groups) == {
+        dashboard.PHONE_QUERY,
+        dashboard.MEDIUM_QUERY,
+        dashboard.LARGE_QUERY,
+    }
+    # Phones: the tall diagram, everything full width.
+    phone = groups[dashboard.PHONE_QUERY]
+    assert phone[0]["entity"] == PHONE_ENTITY
+    assert all(c["grid_options"]["columns"] == "full" for c in phone)
+    # Medium screens: the wide diagram full width, legend below.
+    medium = groups[dashboard.MEDIUM_QUERY]
+    assert medium[0]["entity"] == WIDE_ENTITY
+    assert all(c["grid_options"]["columns"] == "full" for c in medium)
+    # Large screens: a smaller wide diagram with the legend beside it, so the
+    # whole picture fits the screen without scrolling.
+    large = groups[dashboard.LARGE_QUERY]
+    assert large[0]["entity"] == WIDE_ENTITY
+    picture_columns = large[0]["grid_options"]["columns"]
+    assert picture_columns == dashboard.LARGE_PICTURE_COLUMNS
+    assert picture_columns < dashboard.COLUMNS_PER_SPAN
+    for card in large[1:]:  # legend and note
+        assert card["type"] == "markdown"
+        assert card["grid_options"]["columns"] == (
+            dashboard.COLUMNS_PER_SPAN - picture_columns
+        )
+
+
+def test_screen_classes_cover_every_width_exactly_once() -> None:
+    phone, large = dashboard.PHONE_MAX_WIDTH_PX, dashboard.LARGE_MIN_WIDTH_PX
+    assert f"max-width: {phone}px" in dashboard.PHONE_QUERY
+    assert f"min-width: {phone + 1}px" in dashboard.MEDIUM_QUERY
+    assert f"max-width: {large - 1}px" in dashboard.MEDIUM_QUERY
+    assert f"min-width: {large}px" in dashboard.LARGE_QUERY
+    for width in range(200, 4000):
+        classes = [width <= phone, phone < width < large, width >= large]
+        assert sum(classes) == 1, width
 
 
 def test_card_widths_fit_their_section_grid() -> None:
@@ -222,23 +284,17 @@ def test_aspect_ratio_constant_matches_the_drawing() -> None:
     assert flow_svg.PORTRAIT.aspect_ratio == dashboard.FLOW_ASPECT_RATIO_PORTRAIT
 
 
-def test_phones_get_the_portrait_diagram_and_wide_screens_the_landscape() -> None:
-    pictures = [c for c in all_cards(build()) if c["type"] == "picture-entity"]
-    by_entity = {c["entity"]: c for c in pictures}
-    assert set(by_entity) == {
-        "image.dom_energy_flow_diagram",
-        "image.dom_energy_flow_diagram_phone",
-    }
-    wide = by_entity["image.dom_energy_flow_diagram"]
-    phone = by_entity["image.dom_energy_flow_diagram_phone"]
-    assert phone["aspect_ratio"] == dashboard.FLOW_ASPECT_RATIO_PORTRAIT
-    queries = [card["visibility"][0]["media_query"] for card in (wide, phone)]
-    assert queries == [dashboard.WIDE_QUERY, dashboard.PHONE_QUERY]
-    assert all(c["visibility"][0]["condition"] == "screen" for c in (wide, phone))
-    # Exactly one of them matches any width.
-    edge = dashboard.PHONE_MAX_WIDTH_PX
-    assert f"max-width: {edge}px" in dashboard.PHONE_QUERY
-    assert f"min-width: {edge + 1}px" in dashboard.WIDE_QUERY
+def test_phones_get_the_portrait_diagram_and_the_others_the_landscape() -> None:
+    pictures = pictures_of(build())
+    assert {c["entity"] for c in pictures} == {WIDE_ENTITY, PHONE_ENTITY}
+    for card in pictures:
+        assert card["visibility"][0]["condition"] == "screen"
+        expected = (
+            dashboard.FLOW_ASPECT_RATIO_PORTRAIT
+            if card["entity"] == PHONE_ENTITY
+            else dashboard.FLOW_ASPECT_RATIO
+        )
+        assert card["aspect_ratio"] == expected
 
 
 def test_without_the_phone_entity_the_wide_diagram_is_always_shown() -> None:
@@ -262,8 +318,9 @@ def test_unknown_language_falls_back_to_english() -> None:
 
 
 def test_header_shows_status_badges() -> None:
-    heading = all_cards(build())[0]
-    assert heading["type"] == "heading"
+    heading = next(
+        c for c in all_cards(build()) if c["type"] == "heading" and "badges" in c
+    )
     shown = {b["entity"] for b in heading["badges"]}
     assert {"sensor.dom_status", "sensor.dom_operating_mode"} <= shown
 
