@@ -26,6 +26,7 @@ def test_the_expected_documents_exist() -> None:
         "KONFIGURACJA.md",
         "STEROWANIE.md",
         "PRZYKLADY.md",
+        "PILOT.md",
         "AUDYT.md",
         "ARCHITEKTURA.md",
         "README.md",

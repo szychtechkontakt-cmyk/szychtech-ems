@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.components.logbook import (
+from homeassistant.components.logbook.const import (
     LOGBOOK_ENTRY_MESSAGE,
     LOGBOOK_ENTRY_NAME,
 )
@@ -194,10 +194,12 @@ async def test_the_tariff_zone_sets_the_import_price(
         {ATTR_ENTITY_ID: "number.dom_cheap_zone_price", "value": 0.4},
         blocking=True,
     )
+    # The debounced request may still be waiting; ask for the update directly.
+    await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
-    assert entry.runtime_data.data.snapshot.get(Quantity.IMPORT_PRICE).value == (  # type: ignore[union-attr]
-        pytest.approx(0.4)
-    )
+    price = entry.runtime_data.data.snapshot.get(Quantity.IMPORT_PRICE)
+    assert price is not None
+    assert price.value == pytest.approx(0.4)
 
 
 async def test_cheap_zone_hours_are_validated(

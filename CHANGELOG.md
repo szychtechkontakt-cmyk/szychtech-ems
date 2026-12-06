@@ -33,6 +33,16 @@ Pierwsze wydanie. Tryb monitorowania, rekomendacji i sterowania na symulacji.
   cen, z modelem ceny zakupu (stała albo RCE plus narzut), mnożnikiem ceny
   sprzedaży i minimalną różnicą cen. Koszty w symulacji liczone według RCE.
   Manifest: `iot_class` zmieniony na `cloud_polling`.
+- Prognoza produkcji PV (z czujników prognozy albo z modelu w symulacji):
+  strategia rynkowa nie kupuje energii, którą słońce da za darmo.
+- Taryfy strefowe (jak G12 i G12w) z godzinami taniej strefy, koszt zużycia
+  baterii dodawany do minimalnej różnicy cen, zalecenie wstrzymania ładowania
+  samochodu, gdy energia jest droga (opcja, domyślnie wyłączona).
+- Alerty (szczyt cen jutro, awaria cen RCE, czujniki bez danych) jako zdarzenia i
+  opcjonalne powiadomienia oraz dziennik rekomendacji w Logbooku.
+- Czujniki energii liczone z czujników mocy dla panelu Energia (tryb istniejących
+  encji).
+- Instrukcja próby na własnej instalacji (`docs/PILOT.md`).
 - Ikony marki, dokumentacja (instalacja, konfiguracja, sterowanie, przykłady,
   raport z audytu).
 
@@ -40,6 +50,7 @@ Pierwsze wydanie. Tryb monitorowania, rekomendacji i sterowania na symulacji.
 
 - Brak rzeczywistego sterowania i adaptera sprzętu (świadomie).
 - Brak sprawdzenia na prawdziwej instalacji z prawdziwymi czujnikami.
-- Prognoza produkcji PV (pogoda) nie jest jeszcze używana przez optymalizator.
+- Prognoza PV jest prostym przybliżeniem (energia do końca dnia i jutro), nie
+  godzinową krzywą.
 - Strategia RCE jest uproszczona: nie zna warunków rozliczeń prosumenta i
   traktuje zalecenia jako propozycje do sprawdzenia na własnych rachunkach.

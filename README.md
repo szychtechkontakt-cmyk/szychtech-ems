@@ -20,6 +20,7 @@ Polish documentation (the project's primary language):
 - [Configuration](docs/KONFIGURACJA.md) (setup, options, strategies, modes)
 - [Safety and control](docs/STEROWANIE.md) (validator, command gate, adapters)
 - [Examples](docs/PRZYKLADY.md) (simulation, your own sensors, device profiles)
+- [Trial on your own installation](docs/PILOT.md) (checklist, Logbook, alerts)
 - [Architecture](docs/ARCHITEKTURA.md) and the [audit report](docs/AUDYT.md)
 - [Changelog](CHANGELOG.md), [security policy](SECURITY.md),
   [contributing](CONTRIBUTING.md)

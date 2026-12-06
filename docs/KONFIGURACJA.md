@@ -56,6 +56,14 @@ Jeżeli Twoje urządzenie liczy znaki odwrotnie, zaznacz:
 - **Czujnik sieci pokazuje oddawanie jako dodatnie**,
 - **Czujnik baterii pokazuje rozładowanie jako dodatnie**.
 
+Dwa dodatkowe, opcjonalne pola dotyczą prognozy PV: **energia jeszcze oczekiwana
+dziś** i **energia oczekiwana jutro** (czujniki energii w Wh lub kWh, na przykład
+z Forecast.Solar albo Solcast). Prognoza PV pozwala strategii rynkowej zauważyć, że słońce samo napełni
+magazyn za darmo: wtedy EMS nie zaleca ładowania z sieci na szczyt cen, a
+sprzedaż z magazynu w szczycie jest bardziej opłacalna. Czujnik, który nie
+odświeżał się od ponad 6 godzin albo ma nieprawidłową wartość, jest ignorowany.
+W symulacji prognoza pochodzi z modelu słońca.
+
 Czujniki muszą być różne: ten sam czujnik wybrany dwa razy jest błędem.
 Wybór czujnika stanu naładowania wymaga podania pojemności baterii powyżej 0.
 
@@ -159,6 +167,55 @@ Dwie uwagi o ostrożności:
   rachunkach. Zwiększ minimalną różnicę cen, jeśli chcesz ostrożniej.
 - Jeżeli PSE nie odpowiada, EMS ponawia próbę po 5 minutach i do tego czasu
   używa ostatnich pobranych cen, dopóki obejmują bieżącą chwilę.
+
+### Taryfa strefowa i koszt zużycia baterii
+
+- **Taryfa**: *Jedna cena przez całą dobę* (domyślnie), *Dwie strefy (jak G12)*
+  albo *Dwie strefy, weekendy tanio (jak G12w)*. Przy strefach EMS zna cenę
+  zakupu godzina po godzinie i może zalecać ładowanie w taniej strefie (na
+  przykład na wieczorny szczyt RCE), a strategia kosztowa liczy progi według
+  aktualnej strefy.
+- **Cena w strefie taniej** i **Cena w strefie drogiej**: Twoje ceny zakupu.
+- **Godziny strefy taniej**: na przykład `22-6,13-15` (zakres od pierwszej
+  godziny do ostatniej bez niej, może przechodzić przez północ). **Wpisz
+  godziny swojego operatora**, bo różnią się między dostawcami. Niepoprawny zapis
+  jest odrzucany z komunikatem.
+- **Koszt zużycia baterii**: ile złotych kosztuje zużycie baterii na każdą kWh
+  przepustowości (cena baterii dzielona przez energię, którą przepuści w całym
+  życiu). Dodaje się do minimalnej różnicy cen przy każdej operacji, która
+  cyklicznie ładuje i rozładowuje baterię, więc EMS nie zaleca cykli za grosze.
+  Domyślnie 0,10. Ustaw własną wartość.
+
+### Ładowanie samochodu według cen i powiadomienia
+
+- **Ładuj samochód tylko gdy tanio** (domyślnie wyłączone): EMS zaleca
+  wstrzymanie ładowania auta, gdy energia jest teraz droga, a wyraźnie tańsze
+  godziny dopiero nadejdą. Nigdy nie wstrzymuje ładowania zasilanego nadwyżką z
+  PV. Wymaga cen rynkowych. To rekomendacja (jak wszystko w tej wersji), więc
+  ładowarką nic nie jest sterowane.
+- **Powiadomienia** (domyślnie włączone): alerty pojawiają się też jako
+  powiadomienia w Home Assistant. Zdarzenie `szychtech_ems_alert` jest wysyłane
+  zawsze, więc automatyzacje działają niezależnie od tego przełącznika.
+- **Próg alertu ceny**: alert "szczyt cen jutro" pojawia się, gdy najlepsza
+  jutrzejsza cena sprzedaży osiągnie tę wartość (domyślnie 1,50 zł za kWh).
+
+Pozostałe alerty: brak cen RCE przez ponad godzinę oraz czujniki bez użytecznych
+danych przez ponad 10 minut. Każdy alert pojawia się raz i znika, gdy przyczyna
+ustąpi. Przykład automatyzacji wysyłającej alerty na telefon:
+[PILOT.md](PILOT.md).
+
+### Dziennik rekomendacji i panel Energia
+
+- Każda zmiana głównej rekomendacji jest zdarzeniem `szychtech_ems_recommendation`
+  widocznym w **Logbooku** razem z uzasadnieniem. To dziennik, z którego
+  korzystasz przy [próbie na własnej instalacji](PILOT.md).
+- **Panel Energia**: czujniki energii (kWh, tylko rosnące) można dodać w
+  Ustawienia, Pulpity, Energia. W symulacji są na urządzeniu "<nazwa>
+  simulation". W trybie istniejących encji EMS sam całkuje Twoje czujniki mocy w
+  energię (PV, zużycie, pobór i oddawanie sieci, ładowanie i rozładowanie
+  baterii, ładowarka EV) i zapamiętuje sumy po restarcie. Przerwy w danych
+  dłuższe niż 10 minut nie są zliczane. Jeśli Twój falownik ma już własne
+  czujniki energii, użyj raczej ich.
 
 ## 5. Tryb sterowania i zatrzymanie
 

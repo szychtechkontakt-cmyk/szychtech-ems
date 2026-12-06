@@ -174,6 +174,10 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "power_history": "Moce",
         "energy": "Energia i oszczędności",
         "energy_hint": "Sumy od uruchomienia symulacji.",
+        "energy_hint_real": (
+            "Energia policzona przez EMS z Twoich czujników mocy od uruchomienia "
+            "integracji. Sumy można dodać do panelu Energia."
+        ),
         "e_pv_energy": "Energia z PV",
         "e_load_energy": "Zużyta w domu",
         "e_grid_import_energy": "Kupiona z sieci",
@@ -275,6 +279,10 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "power_history": "Power",
         "energy": "Energy and savings",
         "energy_hint": "Totals since the simulation started.",
+        "energy_hint_real": (
+            "Energy counted by the EMS from your power sensors since the "
+            "integration started. The totals can be added to the Energy panel."
+        ),
         "e_pv_energy": "PV energy",
         "e_load_energy": "Used in the house",
         "e_grid_import_energy": "Bought from the grid",
@@ -1047,7 +1055,12 @@ def build_dashboard(
     if energy:
         cards: list[dict[str, Any]] = [
             _heading(t["energy"], "mdi:cash"),
-            _full({"type": "markdown", "content": t["energy_hint"]}),
+            _full(
+                {
+                    "type": "markdown",
+                    "content": t["energy_hint" if simulation else "energy_hint_real"],
+                }
+            ),
         ]
         # Four per row, each with a short explicit name (the entity's own name
         # would start with the long device name and be cut off).
