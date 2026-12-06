@@ -25,5 +25,3 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # TODO: remove after the brand images are published.
-          ignore: brands

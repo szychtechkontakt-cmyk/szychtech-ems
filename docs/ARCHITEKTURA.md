@@ -40,10 +40,15 @@ Adaptery źródeł (encje HA, symulator, później Modbus/MQTT)
   -> normalizacja i walidacja (jednostki, wiek danych, unknown/unavailable)
   -> EnergySnapshot
   -> silnik: symulator, strategie, optymalizator -> Plan z uzasadnieniem
-  -> SafetyValidator (prawo veta)
-  -> executor (monitor / rekomendacje / symulacja / rzeczywiste: wyłączone)
+  -> SafetyValidator (prawo veta: limity baterii, falownika, przyłącza, dane)
+  -> CommandGate (tryb, uzbrojenie, zatrzymanie, awarie, powtórzenia)
+  -> adapter urządzenia (symulowany; Modbus i MQTT jako szkielety)
   -> encje Home Assistant
 ```
+
+Bramka komend (`engine/control.py`) i adaptery (`engine/adapters/`) są częścią
+czystego silnika. Transport (klient Modbus, klient MQTT) jest wstrzykiwany
+przez integrację. Zasady bezpieczeństwa opisuje [STEROWANIE.md](STEROWANIE.md).
 
 ## Model danych i jednostki (etap 3)
 
@@ -81,14 +86,20 @@ dla odczytu brakującego lub zbyt starego. Na takiej podstawie nie powstanie
 | 4 | Symulator i sensory symulacji | zakończony |
 | 5 | Strategie, optymalizator, SafetyValidator | zakończony |
 | 6 | Adapter encji HA, options flow, reconfigure | zakończony |
-| 7 | Sensory i przykładowy dashboard YAML | w toku (zakładka przepływów gotowa) |
-| 8 | Tryby sterowania, szkielety Modbus i MQTT (bez wysyłki komend) | - |
-| 9 | Audyt, dokumentacja, wydanie 0.1.0 | - |
+| 7 | Sensory i pulpit przepływów energii (diagram Sankey, motyw) | zakończony |
+| 8 | Bezpieczeństwo i przyszłe sterowanie: bramka komend, tryby, szkielety Modbus i MQTT (bez wysyłki do sprzętu) | zakończony |
+| 9 | Audyt, dokumentacja, ikony marki, wydanie 0.1.0 | patrz [AUDYT.md](AUDYT.md) |
 
-## Wartości tymczasowe do uzupełnienia
+Numeracja etapów powyżej jest wewnętrzna. W planie ośmiu poleceń etap 8 tej
+tabeli to polecenie 7 (bezpieczeństwo), a etap 9 to polecenie 8 (audyt).
 
-- `ignore: brands` w walidacji HACS (`.github/workflows/validate.yml`) - do
-  usunięcia po opublikowaniu grafik marki.
+## Ikony marki
+
+Ikony i logo leżą w `custom_components/szychtech_ems/brand/` (`icon.png`,
+`icon@2x.png`, `logo.png`, `logo@2x.png`). Od Home Assistant 2026.3
+integracje niestandardowe mogą dostarczać własne grafiki marki w folderze
+`brand/`, bez dodatkowych ustawień w manifeście i bez wpisu w repozytorium
+`home-assistant/brands`. Nasza minimalna wersja HA (2026.9.0) to obsługuje.
 
 ## Minimalna wersja Home Assistant
 

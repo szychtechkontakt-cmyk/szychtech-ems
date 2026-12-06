@@ -44,6 +44,27 @@ async def async_get_config_entry_diagnostics(
                 for quantity, entity_id in coordinator.entity_sources.items()
             },
         },
+        "control": None
+        if data is None or data.control is None
+        else {
+            "mode": data.control.mode.value,
+            "state": data.control.state.value,
+            "armed": data.control.armed,
+            "stopped": data.control.stopped,
+            "adapter": data.control.adapter,
+            "failures": data.control.failures,
+            "real_hardware_reachable": False,
+            "commands": [
+                {
+                    "command": outcome.kind.value,
+                    "requested_w": outcome.requested_w,
+                    "approved_w": outcome.approved_w,
+                    "sent": outcome.sent,
+                    "reason": outcome.reason.value,
+                }
+                for outcome in data.control.outcomes
+            ],
+        },
         "simulation": None
         if simulation is None
         else {

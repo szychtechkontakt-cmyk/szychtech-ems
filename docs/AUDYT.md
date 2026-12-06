@@ -1,0 +1,125 @@
+# SzychTech EMS - raport z audytu (wersja 0.1.0)
+
+Data audytu: 6 grudnia 2026. Zakres: cały projekt, czyli silnik, integracja z
+Home Assistant, pulpit, testy, dokumentacja, pakiet HACS i licencja.
+
+## Metoda
+
+- Przegląd kodu pod kątem zgodności z Home Assistant 2026.x, obsługi wyjątków
+  i bezpieczeństwa sterowania.
+- Narzędzia: `ruff` (lint i format), `mypy` w trybie strict, `pytest` z
+  `hypothesis` (testy własnościowe), `coverage`, `hassfest` i walidacja HACS.
+- Testy integracyjne z prawdziwym rdzeniem Home Assistant 2026.10.4 w GitHub
+  Actions na Linuksie (lokalnie na Windows się nie uruchamiają).
+- Prawdziwa przeglądarka (Edge, cztery rozmiary ekranu) i testowy Home
+  Assistant w GitHub Codespaces dla pulpitu i diagramu przepływów.
+
+## Wyniki według obszarów
+
+| Obszar | Wynik | Dowód i uwagi |
+|---|---|---|
+| Zgodność z Home Assistant 2026.x | zgodne | `probatio` zamiast `voluptuous`, `runtime_data`, `DataUpdateCoordinator`, brak przestarzałego `via_device`, minimalna wersja HA 2026.9.0 |
+| Manifest i `hacs.json` | poprawne | `hassfest` i walidacja HACS w workflow `Validate`, klucze w wymaganej kolejności, brak zależności zewnętrznych |
+| Config flow | poprawny | kreator i opcje dla symulacji i istniejących encji, walidacja pól, duplikaty, testy integracyjne |
+| Koordynator | poprawny | jedno odświeżenie co 30 s, stan ograniczony przy problemach z danymi, plan i bramka przy każdej aktualizacji |
+| Sensory i encje | poprawne | tłumaczenia pl i en kontrolowane testami, brak encji bez tłumaczenia stanów, atrybut `simulated` na wartościach wirtualnych |
+| Typowanie | czyste | `mypy` strict dla silnika i testów, `mypy` integracji względem prawdziwego HA w CI |
+| Obsługa wyjątków | poprawna | szerokie `except Exception` występują tylko w adapterach Modbus i MQTT i celowo zamieniają każdą awarię transportu na `AdapterError`; anulowanie zadania nie jest połykane |
+| Testy jednostkowe | przechodzą | 391 testów, pokrycie silnika około 96 % (1438 instrukcji, 56 niepokrytych) |
+| Testy integracyjne | przechodzą | INT_TESTS testów z prawdziwym HA w CI, w tym tryby sterowania, zatrzymanie, przywracanie po restarcie i wyładowanie integracji |
+| Bezpieczeństwo sterowania | spełnione w zakresie wersji | patrz niżej |
+| Dokumentacja | kompletna | instalacja, konfiguracja, sterowanie, przykłady, architektura, lista zmian, polityka bezpieczeństwa, zasady współpracy; przykładowy kod z dokumentacji jest wykonywany w testach, a odnośniki sprawdzane |
+| Instalacja przez HACS | gotowa do sprawdzenia | repozytorium publiczne, `hacs.json`, tematy repozytorium, ikony marki w `brand/`; instalacja z prawdziwego HACS nie była jeszcze wykonana |
+| Licencja | poprawna | Apache-2.0, pełny tekst w `LICENSE`, zgodnie z `pyproject.toml` |
+
+## Bezpieczeństwo sterowania
+
+Sprawdzone testami (jednostkowymi i integracyjnymi):
+
+- rzeczywistego sterowania nie da się wybrać ani uzbroić (nie ma adaptera
+  sprzętu), a start Home Assistant zawsze zaczyna od monitorowania,
+- tryb monitorowania i rekomendacji niczego nie wysyła, sterowanie symulowane
+  trafia tylko do urządzenia wirtualnego,
+- walidator odrzuca lub zmniejsza komendy względem limitów baterii, falownika
+  i przyłącza oraz przy braku aktualnych danych,
+- ręczne zatrzymanie blokuje komendy, oddaje urządzenia i przetrwa restart,
+- po trzech nieudanych wysyłkach bramka wstrzymuje komendy i oddaje urządzenia,
+- niezmienione komendy nie są powtarzane, a zwiększanie mocy jest ograniczone
+  w czasie,
+- przy wyładowaniu integracji urządzenia są oddawane ich własnej logice,
+- komendy MQTT nigdy nie są publikowane z flagą *retain*.
+
+System nie zastępuje zabezpieczeń sprzętowych ani BMS i tak jest opisany w
+dokumentacji.
+
+## Lista napraw wykonanych w audycie i przy kolejnych sprawdzeniach
+
+1. **Luka po restarcie.** Przywrócony tryb mógł zostać przetworzony przed
+   przywróceniem przełącznika zatrzymania, więc zatrzymany EMS mógł wysłać jedną
+   komendę. Teraz encje tylko przywracają stan, a pierwsze przetworzenie komend
+   następuje po przywróceniu wszystkich. Dodany test.
+2. **Opóźnione zatrzymanie.** Odświeżenie przez `async_request_refresh` jest w
+   Home Assistant odbijane (debounce), więc przełącznik zatrzymania mógł
+   reagować z opóźnieniem. Tryb sterowania i zatrzymanie używają teraz
+   bezpośredniego `async_refresh`.
+3. **Śledzenie urządzeń po nazwie.** Bramka mogła nie oddać urządzenia, gdy dwa
+   adaptery miały tę samą nazwę. Teraz identyfikuje je po obiekcie.
+4. **Brak oddawania przy wyładowaniu.** Dodano `async_shutdown` wywoływane przy
+   wyładowaniu integracji.
+5. **Diagnostyka** nie zawierała stanu sterowania. Dodano sekcję `control`.
+6. **Ikony marki** nie istniały, a walidacja HACS miała wyłączone sprawdzanie.
+   Dodano folder `brand/` (obsługiwany od Home Assistant 2026.3) i usunięto
+   wyłączenie.
+7. **Brak dokumentów** (lista zmian, polityka bezpieczeństwa, zasady współpracy,
+   instrukcje). Dodane, a dokumentacja jest sprawdzana testami. Włączone też
+   prywatne zgłaszanie podatności w repozytorium.
+8. **Środowisko testów.** Ścieżka testów jednostkowych była ustawiona tak, że
+   moduł `select.py` integracji przesłaniał bibliotekę standardową. Naprawione
+   w `tests/unit/conftest.py`.
+9. **Niestabilne testy własnościowe.** Limit czasu `hypothesis` wyłączony,
+   bo na obciążonej maszynie dawał fałszywe błędy.
+10. **Pulpit i diagram** (przegląd w prawdziwej przeglądarce): diagram na całą
+    szerokość sekcji, czytelne nazwy kafli, ciemne pola formularzy, wykresy w
+    pełnej szerokości z czytelną legendą, osobny pionowy diagram na telefon.
+11. **Wcześniejsze znaleziska** (testy własnościowe i testy w CI): rozładowanie
+    baterii mogło przekroczyć limit oddawania do sieci, więc walidacja
+    najpierw zmniejsza rozładowanie; nieprawidłowe oczekiwania w testach stref
+    czasowych.
+
+## Czego nie sprawdzono i ograniczenia
+
+- **Prawdziwa instalacja.** Projekt był sprawdzany na symulacji i na
+  czujnikach testowych, nie na prawdziwym falowniku, liczniku i baterii z
+  czujnikami z Home Assistant. Zachowanie z danymi z prawdziwych urządzeń
+  (opóźnienia, skoki, nietypowe jednostki) może ujawnić nowe przypadki.
+- **Prawdziwy sprzęt.** Nie istnieje adapter sprzętu ani profile urządzeń.
+  Szkielety Modbus i MQTT były testowane tylko na udawanych transportach.
+- **Instalacja z HACS.** Nie wykonano jej na prawdziwym HACS. Walidacja
+  automatyczna przechodzi, ale pierwsza instalacja z HACS wymaga potwierdzenia.
+- **Test długotrwały.** Nie wykonano wielodniowego testu stabilności.
+- **Prognozy.** Optymalizator nie używa prognoz pogody ani cen godzinowych.
+- **Ocena jakości HA.** Nie przeprowadzono formalnej oceny wg skali jakości
+  Home Assistant (`quality_scale`).
+- **Wydanie.** Nie utworzono jeszcze wydania ani tagu w GitHub. Wersja w
+  manifeście to 0.1.0, a lista zmian oznacza ją jako "w przygotowaniu".
+- **Testy integracyjne lokalnie.** Działają tylko na Linuksie lub w WSL.
+
+## Ocena gotowości do publikacji
+
+**Wersja 0.1.0 nadaje się do publikacji jako wersja wstępna (beta) w
+repozytorium niestandardowym HACS**, w trybach monitorowania, rekomendacji i
+sterowania na symulacji, pod warunkiem że ostatni przebieg CI jest zielony.
+
+**Nie jest gotowa do rzeczywistego sterowania i nie powinna być opisywana jako
+stabilna.** Przed oznaczeniem jej jako stabilnej potrzeba co najmniej:
+sprawdzenia na prawdziwej instalacji z prawdziwymi czujnikami, instalacji z
+prawdziwego HACS, dłuższego testu działania oraz (dla sterowania) adaptera
+sprzętu z profilami sprawdzonymi na prawdziwych urządzeniach.
+
+## Zalecane kolejne kroki
+
+1. Zainstalować przez HACS na instancji testowej i dodać prawdziwe czujniki.
+2. Obserwować rekomendacje przez kilka dni w trybie monitorowania i porównać z
+   rzeczywistością.
+3. Utworzyć wydanie 0.1.0 w GitHub z opisem z listy zmian.
+4. Dopiero potem planować adapter sprzętu, zaczynając od odczytów bez zapisów.

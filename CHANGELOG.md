@@ -1,0 +1,36 @@
+# Lista zmian
+
+Format wzorowany na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/),
+wersjonowanie zgodne z [SemVer](https://semver.org/lang/pl/).
+
+## [0.1.0] - w przygotowaniu
+
+Pierwsze wydanie. Tryb monitorowania, rekomendacji i sterowania na symulacji.
+**Nic nie jest wysyłane do prawdziwych urządzeń.**
+
+### Dodane
+
+- Integracja Home Assistant z konfiguracją w interfejsie (kreator, opcje),
+  koordynatorem danych, diagnostyką i usługą eksportu pulpitu.
+- Silnik w czystym Pythonie bez importów Home Assistant: wspólny model
+  `EnergySnapshot`, jednostki, symulator z krokiem czasowym, sprawnościami i
+  limitami, strategie i optymalizator z uzasadnieniami po polsku i angielsku.
+- Źródła danych: symulacja oraz istniejące encje Home Assistant (z
+  odwracaniem znaków i kontrolą świeżości danych).
+- Niezależny walidator bezpieczeństwa: limity baterii, stanu naładowania,
+  falownika i przyłącza oraz brak aktualnych danych.
+- Bramka komend: tryby pracy, uzbrajanie, ręczne zatrzymanie, wstrzymanie po
+  awarii komunikacji, ochrona przed powtarzaniem komend, bezpieczny stan po
+  restarcie.
+- Szkielety adapterów Modbus TCP/RTU i MQTT oraz adapter symulowany (bez
+  profili prawdziwych urządzeń).
+- Pulpit przepływów energii z diagramem w stylu Sankey (wersja szeroka i na
+  telefon), motyw SzychTech, tłumaczenia pl i en.
+- Ikony marki, dokumentacja (instalacja, konfiguracja, sterowanie, przykłady,
+  raport z audytu).
+
+### Znane ograniczenia
+
+- Brak rzeczywistego sterowania i adaptera sprzętu (świadomie).
+- Brak sprawdzenia na prawdziwej instalacji z prawdziwymi czujnikami.
+- Prognozy (pogoda, ceny godzinowe) nie są jeszcze używane przez optymalizator.

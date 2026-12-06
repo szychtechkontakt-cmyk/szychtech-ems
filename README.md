@@ -4,11 +4,25 @@ Universal, open-source energy management system (EMS) for Home Assistant:
 monitoring, analysis and optimisation of energy flows for PV installations,
 home batteries, households and EV charging.
 
-> **Status: stage 7 of 9 - dashboard.** Setup through the UI, a simulated
+> **Status: version 0.1.0, early release.** Setup through the UI, a simulated
 > installation or your own sensors as data source, recommendations with
-> explanations, an independent safety check and an energy flow dashboard.
-> The EMS only **monitors and recommends**: nothing is sent to any device.
-> Do not install it on a production Home Assistant instance yet.
+> explanations, an independent safety check, a command gate with control
+> modes (monitoring, recommendations, simulated control) and an energy flow
+> dashboard. **Nothing is ever sent to a real device**: there is no hardware
+> adapter yet, and real control cannot be selected or armed. It has not been
+> tried on a real installation with real sensors, so start on a test instance.
+
+## Documentation
+
+Polish documentation (the project's primary language):
+
+- [Installation](docs/INSTALACJA.md) (HACS and manual)
+- [Configuration](docs/KONFIGURACJA.md) (setup, options, strategies, modes)
+- [Safety and control](docs/STEROWANIE.md) (validator, command gate, adapters)
+- [Examples](docs/PRZYKLADY.md) (simulation, your own sensors, device profiles)
+- [Architecture](docs/ARCHITEKTURA.md) and the [audit report](docs/AUDYT.md)
+- [Changelog](CHANGELOG.md), [security policy](SECURITY.md),
+  [contributing](CONTRIBUTING.md)
 
 ## Energy flow dashboard
 
@@ -71,19 +85,29 @@ under the same names, whatever units or signs your devices use.
 - Works with existing Home Assistant entities from any vendor, and in a
   fully simulated mode without any hardware.
 - All optimisation runs locally. No cloud services, no external AI models.
-- Strict separation: optimiser -> safety validator -> executor.
-- **Real device control is disabled** and cannot be enabled accidentally.
+- Strict separation: optimiser -> safety validator -> command gate -> adapter.
+- **Real device control is disabled** and cannot be enabled accidentally: it is
+  not selectable, needs a hardware adapter and an explicit arming, is never
+  restored after a restart, and a manual "Stop EMS" switch blocks everything.
   SzychTech EMS never replaces hardware protection or a battery BMS.
+- Modbus TCP/RTU and MQTT exist only as adapter skeletons driven by per-device
+  profiles; no profile of a real device is shipped.
 
 See [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md) (Polish) for the binding
 architecture decisions.
 
-## Installation (HACS, once released)
+## Installation
 
-1. HACS -> Integrations -> menu -> *Custom repositories*.
+Requires Home Assistant **2026.9.0 or newer**. Through HACS:
+
+1. HACS -> menu -> *Custom repositories*.
 2. Add `https://github.com/szychtechkontakt-cmyk/szychtech-ems` with
    category *Integration*.
-3. Install **SzychTech EMS** and restart Home Assistant.
+3. Install **SzychTech EMS**, restart Home Assistant, then *Settings ->
+   Devices & services -> Add integration -> SzychTech EMS*.
+
+Manual installation and the dashboard theme are described in
+[docs/INSTALACJA.md](docs/INSTALACJA.md) (Polish).
 
 ## Development
 
@@ -123,12 +147,6 @@ its window open; it reconnects automatically after Home Assistant restarts.
 
 The dev container (`.devcontainer/`) installs Home Assistant on first start
 and runs it supervised: restarts from the UI and crashes are recovered.
-
-## Placeholders to fill in before publishing
-
-- `.github/workflows/validate.yml`: the HACS check temporarily ignores
-  `brands` until brand images are published.
-- `hacs.json`: minimum Home Assistant version, verified in stage 2.
 
 ## Licence
 

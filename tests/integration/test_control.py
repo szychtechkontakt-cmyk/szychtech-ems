@@ -142,6 +142,20 @@ async def test_leaving_simulated_control_releases_the_simulation(
     assert _state(hass, STATE).state == "monitoring"
 
 
+async def test_unloading_hands_the_simulated_device_back(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    entry = await _setup(hass, freezer)
+    coordinator = entry.runtime_data
+    await _select_mode(hass, "simulated_control")
+    assert coordinator.gate.simulated.set_points
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert coordinator.gate.simulated.set_points == {}
+    assert not coordinator.gate.armed
+
+
 # --- manual stop ---------------------------------------------------------------------
 
 

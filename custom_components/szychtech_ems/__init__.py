@@ -131,8 +131,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: SzychEmsConfigEntry) -> 
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: SzychEmsConfigEntry) -> bool:
-    """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    """Unload a config entry; devices are handed back to their own logic."""
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        await entry.runtime_data.gate.async_shutdown()
+    return unloaded
 
 
 async def _async_options_updated(

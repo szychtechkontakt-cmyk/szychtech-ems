@@ -286,6 +286,28 @@ def test_increases_are_rate_limited_but_reductions_are_immediate() -> None:
     assert only(run(gate, -3000, at=NOW + timedelta(seconds=80)))[0] is True
 
 
+def test_shutdown_disarms_and_hands_every_device_back() -> None:
+    hardware = FakeHardware()
+    gate = CommandGate(mode=ControlMode.REAL_CONTROL, real_adapter=hardware)
+    gate.arm(ARM_PHRASE)
+    run(gate)
+    assert hardware.set_points
+    assert asyncio.run(gate.async_shutdown()) is True
+    assert not gate.armed
+    assert hardware.set_points == {}
+    assert hardware.releases == 1
+
+
+def test_shutdown_reports_a_device_that_could_not_be_released() -> None:
+    hardware = FakeHardware()
+    gate = CommandGate(mode=ControlMode.REAL_CONTROL, real_adapter=hardware)
+    gate.arm(ARM_PHRASE)
+    run(gate)
+    hardware.fail_next = 1
+    assert asyncio.run(gate.async_shutdown()) is False  # still under EMS control
+    assert asyncio.run(gate.async_shutdown()) is True  # retry succeeds
+
+
 def test_settings_are_validated() -> None:
     with pytest.raises(ValueError, match="max_failures"):
         GateSettings(max_failures=0)

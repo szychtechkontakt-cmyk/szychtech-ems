@@ -225,6 +225,16 @@ class CommandGate:
         """Lift a manual stop. Real control stays disarmed until armed again."""
         self._stopped = False
 
+    async def async_shutdown(self) -> bool:
+        """Disarm and hand every device back; used when the EMS is unloaded.
+
+        Returns True if nothing is left under the EMS's control.
+        """
+        self._armed = False
+        self._last.clear()
+        await self._release_all()
+        return not self._touched
+
     def state(self, now: datetime) -> GateState:
         if self._stopped:
             return GateState.STOPPED

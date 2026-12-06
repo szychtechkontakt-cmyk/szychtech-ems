@@ -23,6 +23,9 @@ async def test_diagnostics(
     assert result["data"]["operating_mode"] == "monitoring"
     assert result["data"]["source_mode"] == "simulation"
     assert result["data"]["update_count"] == 1
+    assert result["control"]["mode"] == "monitoring"
+    assert result["control"]["armed"] is False
+    assert result["control"]["real_hardware_reachable"] is False
     assert result["simulation"]["status"] == "running"
     assert "pv_w" in result["simulation"]["flows"]
     # The download must be plain JSON.
