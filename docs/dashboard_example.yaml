@@ -94,14 +94,14 @@ views:
           - type: markdown
             content: "Grubość wstęgi odpowiada mocy, a cząsteczki płyną od źródła do odbiorcy. **Autonomia domu** to część zużycia pokryta bez poboru z sieci, **autokonsumpcja PV** to część produkcji wykorzystana na miejscu."
             grid_options:
-              columns: -12
+              columns: 12
             visibility:
               - condition: screen
                 media_query: "(min-width: 1100px)"
           - type: markdown
             content: "Wszystkie wartości są symulowane: system działa bez sprzętu."
             grid_options:
-              columns: -12
+              columns: 12
             visibility:
               - condition: screen
                 media_query: "(min-width: 1100px)"

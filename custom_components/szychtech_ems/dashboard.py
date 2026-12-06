@@ -582,13 +582,11 @@ def flow_block(
     def variant(
         picture: dict[str, Any], picture_columns: int | None, query: str
     ) -> list[dict[str, Any]]:
-        side = COLUMNS_PER_SPAN - picture_columns if picture_columns else None
-        cards = [
-            _full(picture)
-            if picture_columns is None
-            else _cols(picture, picture_columns)
-        ]
-        cards += [_full(c) if side is None else _cols(c, side) for c in texts]
+        if picture_columns is None:
+            cards = [_full(picture), *(_full(c) for c in texts)]
+        else:
+            side = COLUMNS_PER_SPAN * FLOW_SECTION_SPAN - picture_columns
+            cards = [_cols(picture, picture_columns), *(_cols(c, side) for c in texts)]
         return [_shown_on(card, query) for card in cards]
 
     wide = flow_card(e["flow_diagram"])
