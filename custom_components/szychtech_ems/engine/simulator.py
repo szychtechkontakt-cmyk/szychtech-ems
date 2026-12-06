@@ -309,7 +309,29 @@ class Simulator:
         self._soc_pct = config.initial_soc_pct
         self._totals = EnergyTotals()
         self._status = SimulationStatus.RUNNING
+        # Set points from the simulated control mode; None = device's own logic.
+        self._battery_setpoint_w: float | None = None
+        self._ev_limit_w: float | None = None
         self._flows = self._dispatch(self.inputs_at(start), config.max_step)
+
+    def set_control(
+        self, *, battery_setpoint_w: float | None, ev_limit_w: float | None
+    ) -> None:
+        """Apply set points of the simulated control mode (None releases)."""
+        if battery_setpoint_w is not None:
+            ensure_finite(battery_setpoint_w, "battery_setpoint_w")
+        if ev_limit_w is not None and ensure_finite(ev_limit_w, "ev_limit_w") < 0:
+            raise InvalidDataError("ev_limit_w must not be negative")
+        self._battery_setpoint_w = battery_setpoint_w
+        self._ev_limit_w = ev_limit_w
+
+    @property
+    def battery_setpoint_w(self) -> float | None:
+        return self._battery_setpoint_w
+
+    @property
+    def ev_limit_w(self) -> float | None:
+        return self._ev_limit_w
 
     @property
     def time(self) -> datetime:
@@ -334,10 +356,14 @@ class Simulator:
     def inputs_at(self, when: datetime) -> StepInputs:
         """Production and demand of the virtual installation at ``when``."""
         cfg = self.config
+        ev = ev_charging_w(when, cfg.ev_charger_w, *cfg.ev_window_h)
+        if self._ev_limit_w is not None:
+            ev = min(ev, self._ev_limit_w)
         return StepInputs(
             pv_w=pv_clear_sky_w(when, cfg.pv_peak_w, cfg.sunrise_h, cfg.sunset_h),
             load_w=household_load_w(when, cfg.base_load_w),
-            ev_w=ev_charging_w(when, cfg.ev_charger_w, *cfg.ev_window_h),
+            ev_w=ev,
+            battery_setpoint_w=self._battery_setpoint_w,
         )
 
     def prices_at(self, when: datetime) -> Tariff:

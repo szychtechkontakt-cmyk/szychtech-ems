@@ -11,6 +11,7 @@ Checks for a battery command:
 * SOC, PV and consumption readings are present and fresh,
 * no charging at/above the maximum SOC, no discharging at/below the minimum,
 * power within the battery's charge/discharge limits,
+* power within the inverter's battery port and AC limits (if configured),
 * the resulting grid import/export within the connection limits.
 
 Checks for an EV limit: fresh data and a non-negative value.
@@ -27,7 +28,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Final
 
-from .models import BatterySpec, EnergySnapshot, GridLimits, Quantity
+from .models import BatterySpec, EnergySnapshot, GridLimits, InverterSpec, Quantity
 from .optimizer import ActionKind, Plan, Recommendation
 from .reasons import ReasonCode, explain
 
@@ -75,10 +76,12 @@ class SafetyValidator:
         *,
         battery: BatterySpec | None,
         grid: GridLimits,
+        inverter: InverterSpec | None = None,
         max_data_age: timedelta = timedelta(minutes=5),
     ) -> None:
         self.battery = battery
         self.grid = grid
+        self.inverter = inverter
         self.max_data_age = max_data_age
 
     def validate(self, plan: Plan, snapshot: EnergySnapshot) -> SafetyReport:
@@ -143,6 +146,25 @@ class SafetyValidator:
         limited = max(-battery.max_discharge_w, min(power, battery.max_charge_w))
         if limited != power:
             reason = ReasonCode.CLAMPED_TO_POWER_LIMIT
+
+        inverter = self.inverter
+        if inverter is not None:
+            before = limited
+            port = inverter.max_battery_power_w
+            if port is not None:
+                limited = max(-port, min(limited, port))
+            # AC side of a hybrid inverter carries pv - battery (charging
+            # from PV lowers it, discharging raises it).
+            ac = inverter.max_ac_power_w
+            if limited < 0 and pv - limited > ac:
+                # Discharge only into the AC headroom left by PV (none if PV
+                # alone already reaches the limit).
+                limited = min(pv - ac, 0.0)
+            if limited > 0 and limited - pv > ac:
+                # Charging from the grid: at most the AC limit beyond PV.
+                limited = pv + ac
+            if limited != before:
+                reason = ReasonCode.CLAMPED_TO_INVERTER_LIMIT
 
         grid_w = load + ev + limited - pv
         if (

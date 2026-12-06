@@ -1,4 +1,4 @@
-"""Strategy selection for SzychTech EMS."""
+"""Strategy and control mode selection for SzychTech EMS."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .coordinator import SzychEmsConfigEntry
+from .engine.control import ControlMode
 from .engine.optimizer import Strategy
 from .entity import SzychEmsEntity
 
@@ -21,13 +22,33 @@ STRATEGY_DESCRIPTION = SelectEntityDescription(
     options=[strategy.value for strategy in Strategy],
 )
 
+# Real control is deliberately not offered: it needs a real device adapter and
+# an explicit arming step, neither of which exists in this version.
+SELECTABLE_MODES: tuple[ControlMode, ...] = (
+    ControlMode.MONITORING,
+    ControlMode.RECOMMENDATION,
+    ControlMode.SIMULATED_CONTROL,
+)
+CONTROL_MODE_DESCRIPTION = SelectEntityDescription(
+    key="control_mode",
+    translation_key="control_mode",
+    entity_category=EntityCategory.CONFIG,
+    options=[mode.value for mode in SELECTABLE_MODES],
+)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: SzychEmsConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([StrategySelect(entry.runtime_data, STRATEGY_DESCRIPTION)])
+    coordinator = entry.runtime_data
+    async_add_entities(
+        [
+            StrategySelect(coordinator, STRATEGY_DESCRIPTION),
+            ControlModeSelect(coordinator, CONTROL_MODE_DESCRIPTION),
+        ]
+    )
 
 
 class StrategySelect(SzychEmsEntity, SelectEntity, RestoreEntity):
@@ -50,4 +71,28 @@ class StrategySelect(SzychEmsEntity, SelectEntity, RestoreEntity):
 
     async def async_select_option(self, option: str) -> None:
         self.coordinator.update_preferences(strategy=Strategy(option))
+        await self.coordinator.async_request_refresh()
+
+
+class ControlModeSelect(SzychEmsEntity, SelectEntity, RestoreEntity):
+    """How far the EMS may go: monitor, recommend or control a simulation.
+
+    Restored after a restart, but only to a mode that cannot touch hardware
+    (all selectable modes qualify). Real control is never restored: it is
+    not selectable and, if ever added, must be armed again after every start.
+    """
+
+    @property
+    def current_option(self) -> str:
+        return self.coordinator.gate.mode.value
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_state()
+        if last is not None and last.state in {m.value for m in SELECTABLE_MODES}:
+            self.coordinator.set_control_mode(ControlMode(last.state))
+            await self.coordinator.async_request_refresh()
+
+    async def async_select_option(self, option: str) -> None:
+        self.coordinator.set_control_mode(ControlMode(option))
         await self.coordinator.async_request_refresh()

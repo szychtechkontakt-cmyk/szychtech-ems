@@ -82,9 +82,12 @@ class SourceMode(StrEnum):
 class OperatingMode(StrEnum):
     """EMS operating modes, from the safest to the most powerful.
 
-    Only MONITORING is used until the control architecture (stage 8) exists.
-    REAL_CONTROL will require an explicit, separate activation and is never
-    restored automatically after a Home Assistant restart.
+    The values match ``engine.control.ControlMode``, which does the work (a
+    test keeps them in sync). MONITORING, RECOMMENDATION and SIMULATED_CONTROL
+    can be selected. REAL_CONTROL exists only as a name: this version has no
+    real device adapter, so it cannot be selected or armed, and when it is
+    added it will need an explicit arming and is never restored after a Home
+    Assistant restart.
     """
 
     MONITORING = "monitoring"

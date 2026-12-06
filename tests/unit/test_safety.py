@@ -4,10 +4,19 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from engine.models import BatterySpec, EnergySnapshot, GridLimits, Quantity, Reading
+from engine.models import (
+    BatterySpec,
+    EnergySnapshot,
+    GridLimits,
+    InvalidDataError,
+    InverterSpec,
+    Quantity,
+    Reading,
+)
 from engine.optimizer import (
     ActionKind,
     Optimizer,
@@ -103,6 +112,46 @@ def test_power_is_clamped_to_battery_limit() -> None:
     assert action.verdict is Verdict.CLAMPED
     assert action.approved_power_w == -4000
     assert action.reason is ReasonCode.CLAMPED_TO_POWER_LIMIT
+
+
+def _check_inverter(
+    power: float, snap: EnergySnapshot, inverter: InverterSpec
+) -> CheckedAction:
+    validator = SafetyValidator(battery=BATTERY, grid=GridLimits(), inverter=inverter)
+    return validator.validate(battery_plan(power), snap).actions[0]
+
+
+def test_inverter_battery_port_limit_is_respected() -> None:
+    inverter = InverterSpec(max_ac_power_w=10000, max_battery_power_w=2500)
+    action = _check_inverter(-4000, snapshot(load=5000), inverter)
+    assert action.verdict is Verdict.CLAMPED
+    assert action.approved_power_w == -2500
+    assert action.reason is ReasonCode.CLAMPED_TO_INVERTER_LIMIT
+    assert "falownika" in action.explain("pl")
+
+
+def test_discharge_only_fills_the_inverter_ac_headroom() -> None:
+    inverter = InverterSpec(max_ac_power_w=5000)
+    # PV 3 kW already uses 3 of the 5 kW AC: at most 2 kW more from storage.
+    action = _check_inverter(-4000, snapshot(pv=3000, load=7000), inverter)
+    assert action.approved_power_w == -2000
+    # PV alone at the limit: no discharge at all.
+    full = _check_inverter(-1000, snapshot(pv=5000, load=7000), inverter)
+    assert full.approved_power_w == 0
+    assert full.reason is ReasonCode.CLAMPED_TO_INVERTER_LIMIT
+
+
+def test_grid_charging_is_limited_by_the_inverter_ac_rating() -> None:
+    inverter = InverterSpec(max_ac_power_w=3000)
+    action = _check_inverter(5000, snapshot(pv=500, load=500), inverter)
+    assert action.approved_power_w == 3500  # 500 W PV + 3000 W through AC
+
+
+def test_inverter_spec_is_validated() -> None:
+    with pytest.raises(InvalidDataError):
+        InverterSpec(max_ac_power_w=0)
+    with pytest.raises(InvalidDataError):
+        InverterSpec(max_ac_power_w=5000, max_battery_power_w=-1)
 
 
 def test_grid_charging_is_clamped_to_connection_limit() -> None:

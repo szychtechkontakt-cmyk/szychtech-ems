@@ -35,6 +35,20 @@ class ReasonCode(StrEnum):
     REJECTED_SOC_LIMIT = "rejected_soc_limit"
     REJECTED_STALE_DATA = "rejected_stale_data"
     REJECTED_NO_BATTERY = "rejected_no_battery"
+    CLAMPED_TO_INVERTER_LIMIT = "clamped_to_inverter_limit"
+    # Command gate (control.py): what happened to an approved command
+    NOT_SENT_MONITORING = "not_sent_monitoring"
+    NOT_SENT_RECOMMENDATION = "not_sent_recommendation"
+    SENT_SIMULATED = "sent_simulated"
+    SENT = "sent"
+    BLOCKED_STOPPED = "blocked_stopped"
+    BLOCKED_NOT_ARMED = "blocked_not_armed"
+    BLOCKED_NO_ADAPTER = "blocked_no_adapter"
+    BLOCKED_COMM_FAILURE = "blocked_comm_failure"
+    BLOCKED_STALE_DATA = "blocked_stale_data"
+    SKIPPED_DUPLICATE = "skipped_duplicate"
+    SKIPPED_RATE_LIMIT = "skipped_rate_limit"
+    SEND_FAILED = "send_failed"
 
 
 _TEXTS: Final[dict[str, dict[ReasonCode, str]]] = {
@@ -94,6 +108,38 @@ _TEXTS: Final[dict[str, dict[ReasonCode, str]]] = {
             "Rejected: data missing or out of date ({quantities})."
         ),
         ReasonCode.REJECTED_NO_BATTERY: "Rejected: no battery is configured.",
+        ReasonCode.CLAMPED_TO_INVERTER_LIMIT: (
+            "Reduced to {power:.0f} W: the inverter power limit."
+        ),
+        ReasonCode.NOT_SENT_MONITORING: "Monitoring only: nothing is sent.",
+        ReasonCode.NOT_SENT_RECOMMENDATION: (
+            "Recommendation only: you decide, nothing is sent to devices."
+        ),
+        ReasonCode.SENT_SIMULATED: (
+            "Sent to the simulated device: {power:.0f} W (no real hardware)."
+        ),
+        ReasonCode.SENT: "Sent to the device: {power:.0f} W.",
+        ReasonCode.BLOCKED_STOPPED: ("EMS stopped manually: no commands are sent."),
+        ReasonCode.BLOCKED_NOT_ARMED: (
+            "Real control is not armed: no commands are sent."
+        ),
+        ReasonCode.BLOCKED_NO_ADAPTER: (
+            "No device adapter is configured: no commands are sent."
+        ),
+        ReasonCode.BLOCKED_COMM_FAILURE: (
+            "Communication failed {failures} times in a row: commands are "
+            "paused and the device keeps its own logic."
+        ),
+        ReasonCode.BLOCKED_STALE_DATA: (
+            "Blocked: data missing or out of date ({quantities})."
+        ),
+        ReasonCode.SKIPPED_DUPLICATE: (
+            "Not repeated: the device already has {power:.0f} W."
+        ),
+        ReasonCode.SKIPPED_RATE_LIMIT: (
+            "Not sent: too soon after the previous command (wait {seconds:.0f} s)."
+        ),
+        ReasonCode.SEND_FAILED: "Sending failed: {error}.",
     },
     "pl": {
         ReasonCode.CHARGE_FROM_PV_SURPLUS: (
@@ -150,6 +196,40 @@ _TEXTS: Final[dict[str, dict[ReasonCode, str]]] = {
             "Odrzucone: brakujące lub nieaktualne dane ({quantities})."
         ),
         ReasonCode.REJECTED_NO_BATTERY: "Odrzucone: nie skonfigurowano baterii.",
+        ReasonCode.CLAMPED_TO_INVERTER_LIMIT: (
+            "Zmniejszone do {power:.0f} W: limit mocy falownika."
+        ),
+        ReasonCode.NOT_SENT_MONITORING: "Tylko monitorowanie: nic nie jest wysyłane.",
+        ReasonCode.NOT_SENT_RECOMMENDATION: (
+            "Tylko rekomendacja: decydujesz Ty, nic nie trafia do urządzeń."
+        ),
+        ReasonCode.SENT_SIMULATED: (
+            "Wysłane do urządzenia symulowanego: {power:.0f} W (bez sprzętu)."
+        ),
+        ReasonCode.SENT: "Wysłane do urządzenia: {power:.0f} W.",
+        ReasonCode.BLOCKED_STOPPED: (
+            "EMS zatrzymany ręcznie: żadne komendy nie są wysyłane."
+        ),
+        ReasonCode.BLOCKED_NOT_ARMED: (
+            "Rzeczywiste sterowanie nie jest uzbrojone: komendy nie są wysyłane."
+        ),
+        ReasonCode.BLOCKED_NO_ADAPTER: (
+            "Brak skonfigurowanego adaptera urządzenia: komendy nie są wysyłane."
+        ),
+        ReasonCode.BLOCKED_COMM_FAILURE: (
+            "Komunikacja zawiodła {failures} razy z rzędu: komendy wstrzymane, "
+            "urządzenie działa według własnej logiki."
+        ),
+        ReasonCode.BLOCKED_STALE_DATA: (
+            "Zablokowane: brakujące lub nieaktualne dane ({quantities})."
+        ),
+        ReasonCode.SKIPPED_DUPLICATE: (
+            "Bez powtórzenia: urządzenie ma już ustawione {power:.0f} W."
+        ),
+        ReasonCode.SKIPPED_RATE_LIMIT: (
+            "Niewysłane: za krótko od poprzedniej komendy (odczekaj {seconds:.0f} s)."
+        ),
+        ReasonCode.SEND_FAILED: "Wysyłanie nie powiodło się: {error}.",
     },
 }
 

@@ -206,6 +206,19 @@
           "reserve": "Ochrona rezerwy baterii",
           "balanced": "Tryb zrównoważony"
         }
+      },
+      "control_mode": {
+        "name": "Tryb sterowania",
+        "state": {
+          "monitoring": "Tylko monitorowanie",
+          "recommendation": "Rekomendacje",
+          "simulated_control": "Sterowanie symulowane"
+        }
+      }
+    },
+    "switch": {
+      "manual_stop": {
+        "name": "Zatrzymaj EMS"
       }
     },
     "number": {
@@ -239,11 +252,37 @@
           "clamped_to_grid_limit": "Zmniejszone (limit przyłącza)",
           "rejected_soc_limit": "Odrzucone (limit naładowania)",
           "rejected_stale_data": "Odrzucone (nieaktualne dane)",
-          "rejected_no_battery": "Odrzucone (brak baterii)"
+          "rejected_no_battery": "Odrzucone (brak baterii)",
+          "clamped_to_inverter_limit": "Zmniejszone (limit falownika)",
+          "not_sent_monitoring": "Niewysłane (monitorowanie)",
+          "not_sent_recommendation": "Niewysłane (tylko rekomendacja)",
+          "sent_simulated": "Wysłane do urządzenia symulowanego",
+          "sent": "Wysłane do urządzenia",
+          "blocked_stopped": "Zablokowane (EMS zatrzymany)",
+          "blocked_not_armed": "Zablokowane (nieuzbrojone)",
+          "blocked_no_adapter": "Zablokowane (brak adaptera)",
+          "blocked_comm_failure": "Zablokowane (awaria komunikacji)",
+          "blocked_stale_data": "Zablokowane (nieaktualne dane)",
+          "skipped_duplicate": "Pominięte (bez zmian)",
+          "skipped_rate_limit": "Pominięte (za szybko)",
+          "send_failed": "Wysyłanie nie powiodło się"
         }
       },
       "recommended_battery_power": {
         "name": "Zalecana moc baterii"
+      },
+      "control_state": {
+        "name": "Stan sterowania",
+        "state": {
+          "monitoring": "Monitorowanie",
+          "recommending": "Rekomendowanie",
+          "simulating": "Sterowanie symulacją",
+          "controlling": "Sterowanie urządzeniami",
+          "stopped": "Zatrzymany przez użytkownika",
+          "not_armed": "Rzeczywiste sterowanie nieuzbrojone",
+          "no_adapter": "Brak adaptera urządzenia",
+          "comm_failure": "Wstrzymane (awaria komunikacji)"
+        }
       },
       "safety_check": {
         "name": "Kontrola bezpieczeństwa",

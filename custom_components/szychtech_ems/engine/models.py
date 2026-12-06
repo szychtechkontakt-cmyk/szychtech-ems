@@ -214,6 +214,28 @@ class GridLimits:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class InverterSpec:
+    """Limits of a hybrid inverter, independent of the battery's own limits.
+
+    ``max_ac_power_w`` bounds the AC side in both directions (PV plus battery
+    discharge feeding the house and grid, or grid charging the battery);
+    ``max_battery_power_w`` bounds the inverter's battery port, which can be
+    lower than what the battery itself accepts.
+    """
+
+    max_ac_power_w: float
+    max_battery_power_w: float | None = None
+
+    def __post_init__(self) -> None:
+        if _finite(self.max_ac_power_w, "max_ac_power_w") <= 0:
+            raise InvalidDataError("max_ac_power_w must be positive")
+        if self.max_battery_power_w is not None and (
+            _finite(self.max_battery_power_w, "max_battery_power_w") <= 0
+        ):
+            raise InvalidDataError("max_battery_power_w must be positive")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Tariff:
     """Energy prices per kWh in one currency. Negative prices are allowed."""
 

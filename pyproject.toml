@@ -47,5 +47,8 @@ warn_unreachable = true
 # Default run: engine and repository tests, no Home Assistant needed.
 # Integration tests (tests/integration) run in GitHub Actions on Linux.
 testpaths = ["tests/unit"]
-pythonpath = [".", "custom_components/szychtech_ems"]
+# The integration directory (for top-level ``engine``, ``const``, ...) is
+# appended by tests/unit/conftest.py, after the standard library: prepending
+# it would let the platform module select.py shadow the stdlib ``select``.
+pythonpath = ["."]
 addopts = "-ra --strict-markers --strict-config"

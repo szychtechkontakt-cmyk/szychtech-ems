@@ -25,6 +25,8 @@ from .const import (
     OperatingMode,
     SourceMode,
 )
+from .engine.adapters.base import CommandKind
+from .engine.control import CommandGate, ControlMode, GateReport, GateSettings
 from .engine.ingest import IngestResult, RawState, build_snapshot
 from .engine.models import BatterySpec, EnergySnapshot, GridLimits, Quantity
 from .engine.optimizer import Optimizer, Plan, Preferences
@@ -74,6 +76,7 @@ class EmsData:
     snapshot: EnergySnapshot | None = None
     plan: Plan | None = None
     safety: SafetyReport | None = None
+    control: GateReport | None = None  # what the command gate did with the plan
     # Entities mode: problems per quantity, e.g. {"pv_power": "unavailable"}.
     data_issues: dict[str, str] = dataclasses.field(default_factory=dict)
 
@@ -84,7 +87,10 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
     In simulation mode it advances the virtual installation to "now"; the
     engine integrates the elapsed time in sub-steps, so the result does not
     depend on how often Home Assistant polls. Every update produces a plan
-    and its safety report. Nothing is executed: the EMS only monitors.
+    and its safety report, which then passes the command gate. The gate starts
+    in monitoring mode, is never armed, and no real device adapter exists yet,
+    so nothing can reach hardware; in the simulated control mode commands
+    only steer the virtual installation.
     """
 
     config_entry: SzychEmsConfigEntry
@@ -111,6 +117,11 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
             expensive_price=DEFAULT_EXPENSIVE_PRICE,
         )
         self._update_count = 0
+        # Safe state at every start: monitoring, not armed, not stopped.
+        self.gate = CommandGate(
+            mode=ControlMode.MONITORING,
+            settings=GateSettings(max_data_age=self.preferences.max_data_age),
+        )
         self.simulator: Simulator | None = None
         options = config_entry.options
         if self.source_mode is SourceMode.SIMULATION:
@@ -153,6 +164,20 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
     def update_preferences(self, **changes: Any) -> None:
         """Change optimiser preferences; raises InvalidDataError if invalid."""
         self.preferences = dataclasses.replace(self.preferences, **changes)
+
+    def set_control_mode(self, mode: ControlMode) -> None:
+        """Choose how far the EMS may go. Real control is not available here:
+        it needs a real device adapter, which this version does not provide."""
+        if mode is ControlMode.REAL_CONTROL:
+            raise ValueError("real control is not available in this version")
+        self.gate.set_mode(mode)
+
+    def set_stopped(self, stopped: bool) -> None:
+        """Manual stop of the EMS (blocks every command, hands control back)."""
+        if stopped:
+            self.gate.stop()
+        else:
+            self.gate.resume()
 
     def _plan(self, snapshot: EnergySnapshot) -> tuple[Plan, SafetyReport]:
         optimizer = Optimizer(
@@ -198,11 +223,18 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
         if snapshot is not None:
             plan, safety = self._plan(snapshot)
 
+        # Every command passes the gate; it decides whether anything is sent.
+        control = await self.gate.async_process(safety, snapshot, dt_util.utcnow())
+        if self.simulator is not None:
+            points = self.gate.simulated.set_points
+            self.simulator.set_control(
+                battery_setpoint_w=points.get(CommandKind.BATTERY_POWER),
+                ev_limit_w=points.get(CommandKind.EV_LIMIT),
+            )
+
         return EmsData(
             status=EmsStatus.DEGRADED if data_issues else EmsStatus.OK,
-            # Safety: until the control architecture exists the EMS can only
-            # ever monitor; plans are recommendations, never commands.
-            operating_mode=OperatingMode.MONITORING,
+            operating_mode=OperatingMode(self.gate.mode.value),
             source_mode=self.source_mode,
             last_update=dt_util.utcnow(),
             update_count=self._update_count,
@@ -210,5 +242,6 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
             snapshot=snapshot,
             plan=plan,
             safety=safety,
+            control=control,
             data_issues=data_issues,
         )

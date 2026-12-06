@@ -204,9 +204,37 @@ views:
             features_position: bottom
             grid_options:
               columns: 12
+          - type: tile
+            entity: sensor.dom_control_state
+            vertical: false
+            name: "Stan sterowania"
+            icon: mdi:shield-lock-outline
+            color: blue
+            grid_options:
+              columns: 12
+          - type: tile
+            entity: select.dom_control_mode
+            name: "Tryb sterowania"
+            icon: mdi:tune-variant
+            color: green
+            features:
+              - type: select-options
+            features_position: bottom
+            grid_options:
+              columns: 12
+          - type: tile
+            entity: switch.dom_stop_ems
+            name: "Zatrzymaj EMS"
+            icon: mdi:hand-back-right
+            color: red
+            features:
+              - type: toggle
+            features_position: bottom
+            grid_options:
+              columns: 12
           - type: markdown
             title: "Jak to czytać"
-            content: "**Rekomendacja** to propozycja optymalizatora wraz z uzasadnieniem. **Kontrola bezpieczeństwa** to niezależny walidator, który może zmniejszyć albo odrzucić każdą komendę. Dodatnia moc magazynu oznacza ładowanie, ujemna rozładowanie. **EMS tylko monitoruje i rekomenduje:** nic nie jest wysyłane do urządzeń."
+            content: "**Rekomendacja** to propozycja optymalizatora wraz z uzasadnieniem. **Kontrola bezpieczeństwa** to niezależny walidator, który może zmniejszyć albo odrzucić każdą komendę. Dodatnia moc magazynu oznacza ładowanie, ujemna rozładowanie. **EMS tylko monitoruje i rekomenduje:** nic nie jest wysyłane do urządzeń. Tryb sterowania na symulacji działa wyłącznie na wirtualnej instalacji, a przełącznik **Zatrzymaj EMS** blokuje każde sterowanie."
             grid_options:
               columns: full
           - type: entities

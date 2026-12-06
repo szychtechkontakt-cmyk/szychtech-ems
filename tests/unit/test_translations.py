@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from const import EmsStatus, OperatingMode, SourceMode
+from engine.control import ControlMode, GateState
 from engine.optimizer import Strategy
 from engine.reasons import ReasonCode
 from engine.safety import Verdict
@@ -91,6 +92,21 @@ def test_recommendation_states_cover_all_reason_codes() -> None:
 def test_strategy_select_states_are_translated() -> None:
     states = _load(STRINGS)["entity"]["select"]["strategy"]["state"]
     assert set(states) == {strategy.value for strategy in Strategy}
+
+
+def test_operating_modes_match_the_engine_control_modes() -> None:
+    assert {m.value for m in OperatingMode} == {m.value for m in ControlMode}
+
+
+def test_control_state_and_mode_states_are_translated() -> None:
+    entity = _load(STRINGS)["entity"]
+    assert set(entity["sensor"]["control_state"]["state"]) == {
+        state.value for state in GateState
+    }
+    # Real control is not selectable in this version, so it has no option text.
+    selectable = {m.value for m in ControlMode} - {ControlMode.REAL_CONTROL.value}
+    assert set(entity["select"]["control_mode"]["state"]) == selectable
+    assert entity["switch"]["manual_stop"]["name"]
 
 
 def test_safety_check_states_are_translated() -> None:

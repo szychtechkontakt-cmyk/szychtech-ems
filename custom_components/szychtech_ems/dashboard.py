@@ -84,6 +84,9 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "recommendation": "Rekomendacja EMS",
         "no_recommendation": "Brak rekomendacji.",
         "strategy": "Strategia",
+        "control_state": "Stan sterowania",
+        "control_mode": "Tryb sterowania",
+        "manual_stop": "Zatrzymaj EMS",
         "rec_type": "Rodzaj rekomendacji",
         "safety": "Kontrola bezpieczeństwa",
         "rec_power": "Zalecana moc magazynu",
@@ -93,7 +96,9 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
             "**Kontrola bezpieczeństwa** to niezależny walidator, który może "
             "zmniejszyć albo odrzucić każdą komendę. Dodatnia moc magazynu "
             "oznacza ładowanie, ujemna rozładowanie. **EMS tylko monitoruje i "
-            "rekomenduje:** nic nie jest wysyłane do urządzeń."
+            "rekomenduje:** nic nie jest wysyłane do urządzeń. Tryb sterowania "
+            "na symulacji działa wyłącznie na wirtualnej instalacji, a "
+            "przełącznik **Zatrzymaj EMS** blokuje każde sterowanie."
         ),
         "settings": "Ustawienia optymalizacji",
         "s_reserve": "Rezerwa baterii: nie schodź poniżej",
@@ -146,6 +151,9 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "recommendation": "EMS recommendation",
         "no_recommendation": "No recommendation.",
         "strategy": "Strategy",
+        "control_state": "Control state",
+        "control_mode": "Control mode",
+        "manual_stop": "Stop EMS",
         "rec_type": "Recommendation type",
         "safety": "Safety check",
         "rec_power": "Recommended storage power",
@@ -155,7 +163,9 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
             "reason. The **safety check** is an independent validator that may "
             "reduce or reject any command. Positive storage power means "
             "charging, negative discharging. **The EMS only monitors and "
-            "recommends:** nothing is sent to devices."
+            "recommends:** nothing is sent to devices. The simulated control "
+            "mode only steers the virtual installation, and the **Stop EMS** "
+            "switch blocks all control."
         ),
         "settings": "Optimisation settings",
         "s_reserve": "Battery reserve: do not go below",
@@ -316,9 +326,12 @@ def entity_ids(
         "source_mode",
         "recommendation",
         "safety_check",
+        "control_state",
     ):
         add("sensor", key, main)
     add("select", "strategy", main)
+    add("select", "control_mode", main)
+    add("switch", "manual_stop", main)
     add("number", "cheap_price", main)
     add("number", "expensive_price", main)
     if has_battery(options):
@@ -639,6 +652,46 @@ def build_dashboard(
                         "icon": "mdi:strategy",
                         "color": "amber",
                         "features": [{"type": "select-options"}],
+                        "features_position": "bottom",
+                    }
+                )
+            )
+        # Control: what the EMS may do, what it is doing, and the stop switch.
+        if "control_state" in e:
+            rec_cards.append(
+                _half(
+                    _tile(
+                        e["control_state"],
+                        name=t["control_state"],
+                        icon="mdi:shield-lock-outline",
+                        color="blue",
+                    )
+                )
+            )
+        if "control_mode" in e:
+            rec_cards.append(
+                _half(
+                    {
+                        "type": "tile",
+                        "entity": e["control_mode"],
+                        "name": t["control_mode"],
+                        "icon": "mdi:tune-variant",
+                        "color": "green",
+                        "features": [{"type": "select-options"}],
+                        "features_position": "bottom",
+                    }
+                )
+            )
+        if "manual_stop" in e:
+            rec_cards.append(
+                _half(
+                    {
+                        "type": "tile",
+                        "entity": e["manual_stop"],
+                        "name": t["manual_stop"],
+                        "icon": "mdi:hand-back-right",
+                        "color": "red",
+                        "features": [{"type": "toggle"}],
                         "features_position": "bottom",
                     }
                 )

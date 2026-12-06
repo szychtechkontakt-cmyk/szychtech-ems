@@ -25,6 +25,7 @@ from homeassistant.helpers.typing import StateType
 
 from .const import EmsStatus, OperatingMode, SourceMode
 from .coordinator import EmsCoordinator, EmsData, SimulationData, SzychEmsConfigEntry
+from .engine.control import GateState
 from .engine.models import Quantity
 from .engine.optimizer import ActionKind
 from .engine.reasons import ReasonCode
@@ -281,6 +282,13 @@ SAFETY_DESCRIPTION = SensorEntityDescription(
     options=[*(verdict.value for verdict in Verdict), NO_COMMAND],
 )
 
+CONTROL_STATE_DESCRIPTION = SensorEntityDescription(
+    key="control_state",
+    translation_key="control_state",
+    device_class=SensorDeviceClass.ENUM,
+    options=[state.value for state in GateState],
+)
+
 # Worst verdict wins when several commands were checked.
 _VERDICT_ORDER = (Verdict.REJECTED, Verdict.CLAMPED, Verdict.APPROVED)
 
@@ -302,6 +310,7 @@ async def async_setup_entry(
                 coordinator, RECOMMENDED_BATTERY_POWER_DESCRIPTION
             ),
             SafetyCheckSensor(coordinator, SAFETY_DESCRIPTION),
+            ControlStateSensor(coordinator, CONTROL_STATE_DESCRIPTION),
         ]
     )
     if coordinator.source_mode is SourceMode.HA_ENTITIES:
@@ -429,6 +438,40 @@ def _battery_action(report: SafetyReport | None) -> CheckedAction | None:
         if action.recommendation.kind is ActionKind.BATTERY:
             return action
     return None
+
+
+class ControlStateSensor(SzychEmsEntity, SensorEntity):
+    """What the command gate is doing and what it did with the last commands."""
+
+    @property
+    def native_value(self) -> str | None:
+        control = self.coordinator.data.control
+        return control.state.value if control is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        control = self.coordinator.data.control
+        if control is None:
+            return {}
+        language = self.hass.config.language if self.hass else "en"
+        return {
+            "mode": control.mode.value,
+            "armed": control.armed,
+            "stopped": control.stopped,
+            "adapter": control.adapter,
+            "failures": control.failures,
+            "real_hardware_reachable": False,  # no real device adapter exists yet
+            "commands": [
+                {
+                    "command": outcome.kind.value,
+                    "requested_w": outcome.requested_w,
+                    "approved_w": outcome.approved_w,
+                    "sent": outcome.sent,
+                    "explanation": outcome.explain(language),
+                }
+                for outcome in control.outcomes
+            ],
+        }
 
 
 class RecommendedBatteryPowerSensor(_PlanSensor):
