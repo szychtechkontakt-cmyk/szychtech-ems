@@ -25,8 +25,8 @@ Home Assistant, pulpit, testy, dokumentacja, pakiet HACS i licencja.
 | Sensory i encje | poprawne | tłumaczenia pl i en kontrolowane testami, brak encji bez tłumaczenia stanów, atrybut `simulated` na wartościach wirtualnych |
 | Typowanie | czyste | `mypy` strict dla silnika i testów, `mypy` integracji względem prawdziwego HA w CI |
 | Obsługa wyjątków | poprawna | szerokie `except Exception` występują tylko w adapterach Modbus i MQTT i celowo zamieniają każdą awarię transportu na `AdapterError`; anulowanie zadania nie jest połykane |
-| Testy jednostkowe | przechodzą | 499 testów (Windows i Linux, Python 3.13), pokrycie silnika około 97 % (pomiar sprzed dodania prognozy i stref taryfowych) |
-| Testy integracyjne | przechodzą | 97 testów z prawdziwym Home Assistant 2026.10.4 w CI, w tym tryby sterowania, zatrzymanie, przywracanie po restarcie i wyładowanie integracji |
+| Testy jednostkowe | przechodzą | 509 testów (Windows i Linux, Python 3.13), pokrycie silnika około 97 % (pomiar sprzed dodania prognozy i stref taryfowych) |
+| Testy integracyjne | przechodzą | 101 testów z prawdziwym Home Assistant 2026.10.4 w CI, w tym tryby sterowania, zatrzymanie, przywracanie po restarcie i wyładowanie integracji |
 | Bezpieczeństwo sterowania | spełnione w zakresie wersji | patrz niżej |
 | Dokumentacja | kompletna | instalacja, konfiguracja, sterowanie, przykłady, architektura, lista zmian, polityka bezpieczeństwa, zasady współpracy; przykładowy kod z dokumentacji jest wykonywany w testach, a odnośniki sprawdzane |
 | Instalacja przez HACS | gotowa do sprawdzenia | repozytorium publiczne, `hacs.json`, tematy repozytorium, ikony marki w `brand/`; instalacja z prawdziwego HACS nie była jeszcze wykonana |
@@ -151,7 +151,7 @@ dokumentacji.
 
 **Wersja 0.1.0 nadaje się do publikacji jako wersja wstępna (beta) w
 repozytorium niestandardowym HACS**, w trybach monitorowania, rekomendacji i
-sterowania na symulacji. Ostatni przebieg CI (commit `ce8e62b`) jest zielony:
+sterowania na symulacji. Ostatni przebieg CI (commit `f4f1cca`) jest zielony:
 testy jednostkowe na Windows i Linuksie, testy integracyjne z Home Assistant
 2026.10.4, `hassfest` i walidacja HACS bez wyłączonego sprawdzania ikon marki.
 
