@@ -15,6 +15,8 @@ Strategies:
   discharges into the EV.
 * RESERVE - self-consumption, but never below the outage reserve.
 * BALANCED - cost-aware like COST, while keeping the outage reserve.
+* MARKET - buys, stores and sells by the market price curve (the Polish RCE),
+  see ``market.py``; without current prices it acts like self-consumption.
 
 Missing or stale required data gives a plan without commands and an
 ``INSUFFICIENT_DATA`` explanation.
@@ -28,7 +30,9 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Final
 
+from .market import MarketInput, decide
 from .models import BatterySpec, EnergySnapshot, GridLimits, InvalidDataError, Quantity
+from .prices import PriceOutlook
 from .reasons import ReasonCode, explain
 from .units import ensure_finite
 
@@ -42,6 +46,7 @@ class Strategy(StrEnum):
     EV_PRIORITY = "ev_priority"
     RESERVE = "reserve"
     BALANCED = "balanced"
+    MARKET = "market"
 
 
 class ActionKind(StrEnum):
@@ -184,7 +189,11 @@ class Optimizer:
 
     def _floor_soc(self) -> float:
         assert self.battery is not None
-        if self.prefs.strategy in (Strategy.RESERVE, Strategy.BALANCED):
+        if self.prefs.strategy in (
+            Strategy.RESERVE,
+            Strategy.BALANCED,
+            Strategy.MARKET,
+        ):
             return max(self.battery.min_soc_pct, self.prefs.reserve_soc_pct)
         return self.battery.min_soc_pct
 
@@ -268,13 +277,52 @@ class Optimizer:
             ]
         return None
 
+    def _market_rules(
+        self, state: _State, soc: float, outlook: PriceOutlook | None
+    ) -> list[Recommendation]:
+        """Price-driven decision of the MARKET strategy (see market.py)."""
+        assert self.battery is not None
+        net = state.pv - state.load - state.ev
+        if outlook is None:
+            recs = self._self_consumption(net, soc, ReasonCode.DISCHARGE_TO_COVER_LOAD)
+            recs.append(
+                Recommendation(
+                    kind=ActionKind.INFO,
+                    power_w=0.0,
+                    reason=ReasonCode.PRICE_DATA_MISSING,
+                )
+            )
+            return recs
+        decision = decide(
+            MarketInput(
+                net_w=net,
+                pv_w=state.pv,
+                load_w=state.load,
+                ev_w=state.ev,
+                battery=self.battery,
+                can_charge_w=self._can_charge(soc),
+                can_discharge_w=self._can_discharge(soc),
+                outlook=outlook,
+                export_limit_w=self.grid.max_export_w,
+                import_limit_w=self.grid.max_import_w,
+            )
+        )
+        if decision is not None:
+            return [_battery(decision.power_w, decision.reason, decision.params)]
+        return self._self_consumption(net, soc, ReasonCode.DISCHARGE_TO_COVER_LOAD)
+
     def _battery_rules(
-        self, state: _State, forecast: Forecast | None
+        self,
+        state: _State,
+        forecast: Forecast | None,
+        outlook: PriceOutlook | None = None,
     ) -> list[Recommendation]:
         if self.battery is None or state.soc is None:
             return []
         soc = state.soc
         strategy = self.prefs.strategy
+        if strategy is Strategy.MARKET:
+            return self._market_rules(state, soc, outlook)
         if strategy in (Strategy.COST, Strategy.BALANCED):
             cost = self._cost_rules(state, soc, forecast)
             if cost is not None:
@@ -324,7 +372,12 @@ class Optimizer:
 
     # --- public API ------------------------------------------------------------
 
-    def plan(self, snapshot: EnergySnapshot, forecast: Forecast | None = None) -> Plan:
+    def plan(
+        self,
+        snapshot: EnergySnapshot,
+        forecast: Forecast | None = None,
+        outlook: PriceOutlook | None = None,
+    ) -> Plan:
         state = self._read(snapshot)
         if isinstance(state, frozenset):
             missing = ", ".join(sorted(q.value for q in state))
@@ -342,7 +395,7 @@ class Optimizer:
                 data_ok=False,
             )
 
-        recs = self._battery_rules(state, forecast)
+        recs = self._battery_rules(state, forecast, outlook)
         battery_w = next((r.power_w for r in recs if r.kind is ActionKind.BATTERY), 0.0)
         recs.extend(self._ev_rules(state, battery_w))
         return Plan(

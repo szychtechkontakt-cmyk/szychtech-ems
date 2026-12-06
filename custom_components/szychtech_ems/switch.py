@@ -1,4 +1,4 @@
-"""Manual stop switch for SzychTech EMS."""
+"""Switches of SzychTech EMS: manual stop and the use of RCE market prices."""
 
 from __future__ import annotations
 
@@ -20,6 +20,11 @@ MANUAL_STOP_DESCRIPTION = SwitchEntityDescription(
     translation_key="manual_stop",
     entity_category=EntityCategory.CONFIG,
 )
+USE_RCE_DESCRIPTION = SwitchEntityDescription(
+    key="use_rce",
+    translation_key="use_rce",
+    entity_category=EntityCategory.CONFIG,
+)
 
 
 async def async_setup_entry(
@@ -27,7 +32,13 @@ async def async_setup_entry(
     entry: SzychEmsConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([ManualStopSwitch(entry.runtime_data, MANUAL_STOP_DESCRIPTION)])
+    coordinator = entry.runtime_data
+    async_add_entities(
+        [
+            ManualStopSwitch(coordinator, MANUAL_STOP_DESCRIPTION),
+            UseRceSwitch(coordinator, USE_RCE_DESCRIPTION),
+        ]
+    )
 
 
 class ManualStopSwitch(SzychEmsEntity, SwitchEntity, RestoreEntity):
@@ -54,4 +65,30 @@ class ManualStopSwitch(SzychEmsEntity, SwitchEntity, RestoreEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         self.coordinator.set_stopped(False)
+        await self.coordinator.async_refresh()
+
+
+class UseRceSwitch(SzychEmsEntity, SwitchEntity, RestoreEntity):
+    """On means the EMS downloads the RCE market prices from PSE and uses them.
+
+    Off by default and when off nothing is downloaded: it is the only feature
+    that contacts the internet. The choice is restored after a restart.
+    """
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.rce_enabled
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_state()
+        if last is not None and last.state == STATE_ON:
+            self.coordinator.set_rce_enabled(True)  # first download after startup
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self.coordinator.set_rce_enabled(True)
+        await self.coordinator.async_refresh()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self.coordinator.set_rce_enabled(False)
         await self.coordinator.async_refresh()

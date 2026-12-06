@@ -104,6 +104,27 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "s_reserve": "Rezerwa baterii: nie schodź poniżej",
         "s_cheap": "Energia tania: ładuj z sieci poniżej ceny",
         "s_expensive": "Energia droga: rozładowuj powyżej ceny",
+        "rce_title": "Ceny rynkowe (RCE)",
+        "rce_hint": (
+            "RCE to rynkowa cena energii z PSE. Po włączeniu EMS pobiera ją "
+            "sam (ceny na jutro pojawiają się po 14:00) i w strategii "
+            "**Ceny rynkowe (RCE)** decyduje, kiedy sprzedawać, magazynować "
+            "albo kupować. To jedyna funkcja łącząca się z internetem."
+        ),
+        "rce_now": "Cena RCE teraz",
+        "rce_buy": "Cena zakupu teraz",
+        "rce_sell": "Cena sprzedaży teraz",
+        "rce_status": "Status pobierania",
+        "use_rce": "Używaj cen RCE",
+        "rce_buy_mode": "Cena zakupu",
+        "rce_best": "Najtańsze godziny",
+        "rce_worst": "Najdroższe godziny",
+        "rce_best_note": "(+1 oznacza jutro)",
+        "rce_settings": "Ustawienia cen",
+        "s_markup": "Narzut do ceny zakupu przy RCE plus narzut",
+        "s_sell_factor": "Mnożnik ceny sprzedaży względem RCE",
+        "s_spread": "Minimalna różnica cen, żeby coś się opłacało",
+        "rce_history": "Cena RCE",
         "history": "Historia z 24 godzin",
         "power_history": "Moce",
         "energy": "Energia i oszczędności",
@@ -171,6 +192,28 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "s_reserve": "Battery reserve: do not go below",
         "s_cheap": "Cheap energy: charge from the grid below the price",
         "s_expensive": "Expensive energy: discharge above the price",
+        "rce_title": "Market prices (RCE)",
+        "rce_hint": (
+            "RCE is the market energy price from PSE. When switched on the EMS "
+            "downloads it itself (tomorrow's prices appear after 14:00) and, "
+            "with the **Market prices (RCE)** strategy, decides when to sell, "
+            "store or buy. It is the only feature that connects to the "
+            "internet."
+        ),
+        "rce_now": "RCE price now",
+        "rce_buy": "Purchase price now",
+        "rce_sell": "Sale price now",
+        "rce_status": "Download status",
+        "use_rce": "Use RCE prices",
+        "rce_buy_mode": "Purchase price",
+        "rce_best": "Cheapest hours",
+        "rce_worst": "Most expensive hours",
+        "rce_best_note": "(+1 means tomorrow)",
+        "rce_settings": "Price settings",
+        "s_markup": "Markup on the purchase price in RCE plus markup mode",
+        "s_sell_factor": "Factor of the sale price relative to the RCE",
+        "s_spread": "Minimum price spread for anything to pay off",
+        "rce_history": "RCE price",
         "history": "24 hour history",
         "power_history": "Power",
         "energy": "Energy and savings",
@@ -327,13 +370,21 @@ def entity_ids(
         "recommendation",
         "safety_check",
         "control_state",
+        "rce_price",
+        "rce_buy_price",
+        "rce_sell_price",
+        "rce_status",
     ):
         add("sensor", key, main)
     add("select", "strategy", main)
     add("select", "control_mode", main)
+    add("select", "rce_buy_mode", main)
     add("switch", "manual_stop", main)
+    add("switch", "use_rce", main)
     add("number", "cheap_price", main)
     add("number", "expensive_price", main)
+    for key in ("rce_buy_markup", "rce_sell_factor", "min_spread"):
+        add("number", key, main)
     if has_battery(options):
         add("sensor", "recommended_battery_power", main)
         add("number", "reserve_soc", main)
@@ -718,6 +769,82 @@ def build_dashboard(
             )
         sections.append({"type": "grid", "column_span": 2, "cards": rec_cards})
 
+    # Market prices (RCE): current prices, the switch, the best and worst hours.
+    if "rce_price" in e:
+        price = e["rce_price"]
+        best_hours = (
+            f"{{% set c = state_attr('{price}', 'cheapest_hours') %}}"
+            f"{{% set w = state_attr('{price}', 'priciest_hours') %}}"
+            f"**{t['rce_best']}:** {{{{ c | join(', ') if c else '-' }}}}  \n"
+            f"**{t['rce_worst']}:** {{{{ w | join(', ') if w else '-' }}}}  \n"
+            f"{t['rce_best_note']}"
+        )
+        rce_cards: list[dict[str, Any]] = [
+            _heading(t["rce_title"], "mdi:chart-bell-curve-cumulative"),
+            _full({"type": "markdown", "content": t["rce_hint"]}),
+            _half(
+                _tile(price, name=t["rce_now"], icon="mdi:cash-clock", color="amber")
+            ),
+        ]
+        for key, label, icon, color in (
+            ("rce_sell_price", "rce_sell", "mdi:cash-plus", "green"),
+            ("rce_buy_price", "rce_buy", "mdi:cash-minus", "red"),
+            ("rce_status", "rce_status", "mdi:cloud-download-outline", "blue"),
+        ):
+            if key in e:
+                rce_cards.append(
+                    _half(_tile(e[key], name=t[label], icon=icon, color=color))
+                )
+        if "use_rce" in e:
+            rce_cards.append(
+                _half(
+                    {
+                        "type": "tile",
+                        "entity": e["use_rce"],
+                        "name": t["use_rce"],
+                        "icon": "mdi:cloud-sync-outline",
+                        "color": "amber",
+                        "features": [{"type": "toggle"}],
+                        "features_position": "bottom",
+                    }
+                )
+            )
+        if "rce_buy_mode" in e:
+            rce_cards.append(
+                _half(
+                    {
+                        "type": "tile",
+                        "entity": e["rce_buy_mode"],
+                        "name": t["rce_buy_mode"],
+                        "icon": "mdi:cash-register",
+                        "color": "green",
+                        "features": [{"type": "select-options"}],
+                        "features_position": "bottom",
+                    }
+                )
+            )
+        rce_cards.append(_full({"type": "markdown", "content": best_hours}))
+        rce_settings = [
+            {"entity": e[key], "name": t[label]}
+            for key, label in (
+                ("rce_buy_markup", "s_markup"),
+                ("rce_sell_factor", "s_sell_factor"),
+                ("min_spread", "s_spread"),
+            )
+            if key in e
+        ]
+        if rce_settings:
+            rce_cards.append(
+                _full(
+                    {
+                        "type": "entities",
+                        "title": t["rce_settings"],
+                        "entities": rce_settings,
+                    }
+                )
+            )
+        sections.append({"type": "grid", "column_span": 2, "cards": rce_cards})
+
     # History: full width, two graphs side by side, legend with readable names.
     history_span = 4
     history: list[dict[str, Any]] = [_heading(t["history"], "mdi:chart-line")]
@@ -744,6 +871,15 @@ def build_dashboard(
                 "title": t["battery_soc"],
                 "hours_to_show": 24,
                 "entities": [{"entity": e["battery_soc"], "name": t["battery_soc"]}],
+            }
+        )
+    if "rce_price" in e:
+        graphs.append(
+            {
+                "type": "history-graph",
+                "title": t["rce_history"],
+                "hours_to_show": 24,
+                "entities": [{"entity": e["rce_price"], "name": t["rce_now"]}],
             }
         )
     width = COLUMNS_PER_SPAN * history_span // max(len(graphs), 1)

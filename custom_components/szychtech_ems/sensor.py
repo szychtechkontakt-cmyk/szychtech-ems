@@ -22,12 +22,14 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
+from homeassistant.util import dt as dt_util
 
 from .const import EmsStatus, OperatingMode, SourceMode
 from .coordinator import EmsCoordinator, EmsData, SimulationData, SzychEmsConfigEntry
 from .engine.control import GateState
 from .engine.models import Quantity
 from .engine.optimizer import ActionKind
+from .engine.prices import HourPrice
 from .engine.reasons import ReasonCode
 from .engine.safety import CheckedAction, SafetyReport, Verdict
 from .engine.simulator import SimulationConfig, SimulationStatus
@@ -259,6 +261,88 @@ FLOW_SENSORS: tuple[FlowSensorDescription, ...] = (
     ),
 )
 
+PRICE_STATES = ["disabled", "no_data", "error", "stale", "ok"]
+
+
+def _local_hour(hour: HourPrice, now: datetime) -> str:
+    """ "14:00", with "+1" when the hour belongs to a later local day."""
+    local = dt_util.as_local(hour.start)
+    later = local.date() > dt_util.as_local(now).date()
+    return f"{local:%H:%M}" + ("+1" if later else "")
+
+
+def _price_attributes(data: EmsData) -> dict[str, Any]:
+    prices = data.prices
+    if prices is None or prices.state in ("disabled", "no_data", "error"):
+        return {}
+    now = data.last_update
+    return {
+        "hourly": [
+            {
+                "start": dt_util.as_local(h.start).isoformat(),
+                "pln_per_mwh": round(h.pln_per_mwh, 2),
+            }
+            for h in prices.hourly
+        ],
+        "cheapest_hours": [_local_hour(h, now) for h in prices.cheapest],
+        "priciest_hours": [_local_hour(h, now) for h in prices.priciest],
+    }
+
+
+def _status_attributes(data: EmsData) -> dict[str, Any]:
+    prices = data.prices
+    if prices is None:
+        return {}
+    return {
+        "fetched_at": prices.fetched_at.isoformat() if prices.fetched_at else None,
+        "curve_end": prices.curve_end.isoformat() if prices.curve_end else None,
+        "error": prices.error,
+    }
+
+
+def _price_value(data: EmsData, field: str, digits: int) -> float | None:
+    prices = data.prices
+    value = getattr(prices, field, None) if prices is not None else None
+    return None if value is None else round(float(value), digits)
+
+
+PRICE_SENSORS: tuple[SzychEmsSensorEntityDescription, ...] = (
+    SzychEmsSensorEntityDescription(
+        key="rce_price",
+        translation_key="rce_price",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="PLN/MWh",
+        suggested_display_precision=0,
+        value_fn=lambda data: _price_value(data, "rce_mwh", 2),
+        attr_fn=_price_attributes,
+    ),
+    SzychEmsSensorEntityDescription(
+        key="rce_buy_price",
+        translation_key="rce_buy_price",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="PLN/kWh",
+        suggested_display_precision=2,
+        value_fn=lambda data: _price_value(data, "buy", 4),
+    ),
+    SzychEmsSensorEntityDescription(
+        key="rce_sell_price",
+        translation_key="rce_sell_price",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="PLN/kWh",
+        suggested_display_precision=2,
+        value_fn=lambda data: _price_value(data, "sell", 4),
+    ),
+    SzychEmsSensorEntityDescription(
+        key="rce_status",
+        translation_key="rce_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=PRICE_STATES,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.prices.state if data.prices else "disabled",
+        attr_fn=_status_attributes,
+    ),
+)
+
 NO_COMMAND = "no_command"
 
 RECOMMENDATION_DESCRIPTION = SensorEntityDescription(
@@ -301,7 +385,8 @@ async def async_setup_entry(
     """Create the sensors for a config entry."""
     coordinator = entry.runtime_data
     entities: list[SensorEntity] = [
-        SzychEmsSensor(coordinator, description) for description in DIAGNOSTIC_SENSORS
+        SzychEmsSensor(coordinator, description)
+        for description in (*DIAGNOSTIC_SENSORS, *PRICE_SENSORS)
     ]
     entities.extend(
         [
@@ -330,9 +415,11 @@ async def async_setup_entry(
 
 
 class SzychEmsSensor(SzychEmsEntity, SensorEntity):
-    """A diagnostic sensor of the EMS."""
+    """A sensor of the EMS reading one value from the coordinator data."""
 
     entity_description: SzychEmsSensorEntityDescription
+    # The price list is long and changes rarely: not worth a database row each time.
+    _unrecorded_attributes = frozenset({"hourly"})
 
     @property
     def native_value(self) -> StateType | datetime:

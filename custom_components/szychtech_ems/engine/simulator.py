@@ -19,6 +19,7 @@ Physics per step (powers in W, sign conventions as in ``models``):
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -312,6 +313,9 @@ class Simulator:
         # Set points from the simulated control mode; None = device's own logic.
         self._battery_setpoint_w: float | None = None
         self._ev_limit_w: float | None = None
+        # Optional market prices (for example the RCE): called with the moment
+        # and the configured tariff, returns the prices to use or None.
+        self.price_provider: Callable[[datetime, Tariff], Tariff | None] | None = None
         self._flows = self._dispatch(self.inputs_at(start), config.max_step)
 
     def set_control(
@@ -366,8 +370,8 @@ class Simulator:
             battery_setpoint_w=self._battery_setpoint_w,
         )
 
-    def prices_at(self, when: datetime) -> Tariff:
-        """Energy prices valid at ``when``."""
+    def _tariff_at(self, when: datetime) -> Tariff:
+        """The configured tariff (with the time of use factor, if enabled)."""
         tariff = self.config.tariff
         if not self.config.time_of_use:
             return tariff
@@ -376,6 +380,16 @@ class Simulator:
             export_per_kwh=tariff.export_per_kwh,
             currency=tariff.currency,
         )
+
+    def prices_at(self, when: datetime) -> Tariff:
+        """Energy prices valid at ``when``. A market price provider gets the
+        configured tariff and may replace it; None keeps the tariff."""
+        base = self._tariff_at(when)
+        if self.price_provider is not None:
+            market = self.price_provider(when, base)
+            if market is not None:
+                return market
+        return base
 
     def _dispatch(self, inputs: StepInputs, step: timedelta) -> PowerFlows:
         return dispatch(

@@ -11,6 +11,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from .coordinator import SzychEmsConfigEntry
 from .engine.control import ControlMode
 from .engine.optimizer import Strategy
+from .engine.prices import BuyMode
 from .entity import SzychEmsEntity
 
 PARALLEL_UPDATES = 0
@@ -37,6 +38,14 @@ CONTROL_MODE_DESCRIPTION = SelectEntityDescription(
 )
 
 
+RCE_BUY_MODE_DESCRIPTION = SelectEntityDescription(
+    key="rce_buy_mode",
+    translation_key="rce_buy_mode",
+    entity_category=EntityCategory.CONFIG,
+    options=[mode.value for mode in BuyMode],
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: SzychEmsConfigEntry,
@@ -47,6 +56,7 @@ async def async_setup_entry(
         [
             StrategySelect(coordinator, STRATEGY_DESCRIPTION),
             ControlModeSelect(coordinator, CONTROL_MODE_DESCRIPTION),
+            RceBuyModeSelect(coordinator, RCE_BUY_MODE_DESCRIPTION),
         ]
     )
 
@@ -99,3 +109,22 @@ class ControlModeSelect(SzychEmsEntity, SelectEntity, RestoreEntity):
         self.coordinator.set_control_mode(ControlMode(option))
         # Not the debounced request_refresh: a mode change must take effect now.
         await self.coordinator.async_refresh()
+
+
+class RceBuyModeSelect(SzychEmsEntity, SelectEntity, RestoreEntity):
+    """How the purchase price is formed: a fixed tariff, or the RCE plus a
+    markup (a dynamic tariff). Restored after a restart."""
+
+    @property
+    def current_option(self) -> str:
+        return self.coordinator.price_model.buy_mode.value
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_state()
+        if last is not None and last.state in {m.value for m in BuyMode}:
+            self.coordinator.update_price_model(buy_mode=BuyMode(last.state))
+
+    async def async_select_option(self, option: str) -> None:
+        self.coordinator.update_price_model(buy_mode=BuyMode(option))
+        await self.coordinator.async_request_refresh()

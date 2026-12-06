@@ -204,7 +204,8 @@
           "cost": "Cost minimisation",
           "ev_priority": "EV charging priority",
           "reserve": "Battery reserve protection",
-          "balanced": "Balanced"
+          "balanced": "Balanced",
+          "market": "Market prices (RCE)"
         }
       },
       "control_mode": {
@@ -214,11 +215,21 @@
           "recommendation": "Recommendations",
           "simulated_control": "Simulated control"
         }
+      },
+      "rce_buy_mode": {
+        "name": "Purchase price",
+        "state": {
+          "fixed": "Fixed (tariff)",
+          "rce_plus_markup": "RCE plus markup"
+        }
       }
     },
     "switch": {
       "manual_stop": {
         "name": "Stop EMS"
+      },
+      "use_rce": {
+        "name": "Use RCE prices"
       }
     },
     "number": {
@@ -230,6 +241,15 @@
       },
       "expensive_price": {
         "name": "Expensive energy price"
+      },
+      "rce_buy_markup": {
+        "name": "Markup on the RCE purchase price"
+      },
+      "rce_sell_factor": {
+        "name": "Factor of the RCE sale price"
+      },
+      "min_spread": {
+        "name": "Minimum price spread"
       }
     },
     "sensor": {
@@ -247,6 +267,13 @@
           "limit_ev_grid": "Limit EV charging",
           "export_pv_surplus": "Export PV surplus",
           "insufficient_data": "Insufficient data",
+          "sell_pv_now": "Sell PV surplus now",
+          "store_for_later": "Store for later",
+          "charge_avoid_export": "Charge instead of exporting",
+          "export_at_negative_price": "Export at a negative price",
+          "sell_from_battery_peak": "Sell from the battery at the peak",
+          "charge_from_grid_for_peak": "Charge from the grid for the peak",
+          "price_data_missing": "No market prices",
           "approved": "Approved",
           "clamped_to_power_limit": "Reduced (power limit)",
           "clamped_to_grid_limit": "Reduced (grid limit)",
@@ -270,6 +297,25 @@
       },
       "recommended_battery_power": {
         "name": "Recommended battery power"
+      },
+      "rce_price": {
+        "name": "RCE market price"
+      },
+      "rce_buy_price": {
+        "name": "Purchase price now"
+      },
+      "rce_sell_price": {
+        "name": "Sale price now"
+      },
+      "rce_status": {
+        "name": "RCE status",
+        "state": {
+          "disabled": "Off",
+          "no_data": "No data yet",
+          "error": "Download failed",
+          "stale": "Out of date",
+          "ok": "OK"
+        }
       },
       "control_state": {
         "name": "Control state",

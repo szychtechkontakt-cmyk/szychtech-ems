@@ -28,6 +28,14 @@ class ReasonCode(StrEnum):
     LIMIT_EV_GRID = "limit_ev_grid"
     EXPORT_PV_SURPLUS = "export_pv_surplus"
     INSUFFICIENT_DATA = "insufficient_data"
+    # Market strategy (prices from the RCE)
+    SELL_PV_NOW = "sell_pv_now"
+    STORE_FOR_LATER = "store_for_later"
+    CHARGE_AVOID_EXPORT = "charge_avoid_export"
+    EXPORT_AT_NEGATIVE_PRICE = "export_at_negative_price"
+    SELL_FROM_BATTERY_PEAK = "sell_from_battery_peak"
+    CHARGE_FROM_GRID_FOR_PEAK = "charge_from_grid_for_peak"
+    PRICE_DATA_MISSING = "price_data_missing"
     # Safety validator
     APPROVED = "approved"
     CLAMPED_TO_POWER_LIMIT = "clamped_to_power_limit"
@@ -93,6 +101,34 @@ _TEXTS: Final[dict[str, dict[ReasonCode, str]]] = {
         ),
         ReasonCode.INSUFFICIENT_DATA: (
             "No recommendation: data missing or out of date ({quantities})."
+        ),
+        ReasonCode.SELL_PV_NOW: (
+            "Selling the PV surplus now at {price:.2f}/kWh: storing it would be "
+            "worth only {later:.2f}/kWh later, too little to be worth it."
+        ),
+        ReasonCode.STORE_FOR_LATER: (
+            "Storing {power:.0f} W of PV surplus: it will be worth "
+            "{later:.2f}/kWh later, more than {price:.2f}/kWh for selling now."
+        ),
+        ReasonCode.CHARGE_AVOID_EXPORT: (
+            "Charging the battery with {power:.0f} W from the PV surplus: the "
+            "price of selling is not positive ({price:.2f}/kWh)."
+        ),
+        ReasonCode.EXPORT_AT_NEGATIVE_PRICE: (
+            "Exporting PV surplus at a negative market price ({price:.2f}/kWh) "
+            "because the battery is full: consider limiting PV production."
+        ),
+        ReasonCode.SELL_FROM_BATTERY_PEAK: (
+            "Selling {power:.0f} W from the battery at {price:.2f}/kWh, close to "
+            "the best price of the day ({peak:.2f}); refilling costs about "
+            "{refill:.2f}/kWh."
+        ),
+        ReasonCode.CHARGE_FROM_GRID_FOR_PEAK: (
+            "Charging the battery with {power:.0f} W from the grid at "
+            "{price:.2f}/kWh, to use or sell it later at {later:.2f}/kWh."
+        ),
+        ReasonCode.PRICE_DATA_MISSING: (
+            "No current market prices: acting like self-consumption."
         ),
         ReasonCode.APPROVED: "Approved.",
         ReasonCode.CLAMPED_TO_POWER_LIMIT: (
@@ -181,6 +217,33 @@ _TEXTS: Final[dict[str, dict[ReasonCode, str]]] = {
         ),
         ReasonCode.INSUFFICIENT_DATA: (
             "Brak rekomendacji: brakujące lub nieaktualne dane ({quantities})."
+        ),
+        ReasonCode.SELL_PV_NOW: (
+            "Sprzedaż nadwyżki z PV teraz po {price:.2f}/kWh: zmagazynowana byłaby "
+            "warta później tylko {later:.2f}/kWh, za mało, żeby się opłacało."
+        ),
+        ReasonCode.STORE_FOR_LATER: (
+            "Magazynowanie {power:.0f} W nadwyżki z PV: później będzie warta "
+            "{later:.2f}/kWh, więcej niż {price:.2f}/kWh za sprzedaż teraz."
+        ),
+        ReasonCode.CHARGE_AVOID_EXPORT: (
+            "Ładowanie baterii mocą {power:.0f} W z nadwyżki PV: cena sprzedaży "
+            "nie jest dodatnia ({price:.2f}/kWh)."
+        ),
+        ReasonCode.EXPORT_AT_NEGATIVE_PRICE: (
+            "Oddawanie nadwyżki PV przy ujemnej cenie rynkowej ({price:.2f}/kWh), "
+            "bo bateria jest pełna: rozważ ograniczenie produkcji PV."
+        ),
+        ReasonCode.SELL_FROM_BATTERY_PEAK: (
+            "Sprzedaż {power:.0f} W z baterii po {price:.2f}/kWh, blisko najlepszej "
+            "ceny doby ({peak:.2f}); uzupełnienie kosztuje około {refill:.2f}/kWh."
+        ),
+        ReasonCode.CHARGE_FROM_GRID_FOR_PEAK: (
+            "Ładowanie baterii mocą {power:.0f} W z sieci po {price:.2f}/kWh, aby "
+            "zużyć lub sprzedać później po {later:.2f}/kWh."
+        ),
+        ReasonCode.PRICE_DATA_MISSING: (
+            "Brak aktualnych cen rynkowych: działanie jak przy autokonsumpcji."
         ),
         ReasonCode.APPROVED: "Zatwierdzone.",
         ReasonCode.CLAMPED_TO_POWER_LIMIT: (

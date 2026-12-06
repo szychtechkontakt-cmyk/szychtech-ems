@@ -204,7 +204,8 @@
           "cost": "Minimalizacja kosztów",
           "ev_priority": "Priorytet ładowania EV",
           "reserve": "Ochrona rezerwy baterii",
-          "balanced": "Tryb zrównoważony"
+          "balanced": "Tryb zrównoważony",
+          "market": "Ceny rynkowe (RCE)"
         }
       },
       "control_mode": {
@@ -214,11 +215,21 @@
           "recommendation": "Rekomendacje",
           "simulated_control": "Sterowanie symulowane"
         }
+      },
+      "rce_buy_mode": {
+        "name": "Cena zakupu",
+        "state": {
+          "fixed": "Stała (taryfa)",
+          "rce_plus_markup": "RCE plus narzut"
+        }
       }
     },
     "switch": {
       "manual_stop": {
         "name": "Zatrzymaj EMS"
+      },
+      "use_rce": {
+        "name": "Używaj cen RCE"
       }
     },
     "number": {
@@ -230,6 +241,15 @@
       },
       "expensive_price": {
         "name": "Próg drogiej energii"
+      },
+      "rce_buy_markup": {
+        "name": "Narzut do ceny zakupu (RCE)"
+      },
+      "rce_sell_factor": {
+        "name": "Mnożnik ceny sprzedaży (RCE)"
+      },
+      "min_spread": {
+        "name": "Minimalna różnica cen"
       }
     },
     "sensor": {
@@ -247,6 +267,13 @@
           "limit_ev_grid": "Ograniczenie ładowania EV",
           "export_pv_surplus": "Oddawanie nadwyżki PV",
           "insufficient_data": "Za mało danych",
+          "sell_pv_now": "Sprzedaj nadwyżkę z PV teraz",
+          "store_for_later": "Zmagazynuj na później",
+          "charge_avoid_export": "Ładuj zamiast oddawać",
+          "export_at_negative_price": "Oddawanie przy ujemnej cenie",
+          "sell_from_battery_peak": "Sprzedaj z magazynu w szczycie",
+          "charge_from_grid_for_peak": "Ładuj z sieci na szczyt cen",
+          "price_data_missing": "Brak cen rynkowych",
           "approved": "Zatwierdzone",
           "clamped_to_power_limit": "Zmniejszone (limit mocy)",
           "clamped_to_grid_limit": "Zmniejszone (limit przyłącza)",
@@ -270,6 +297,25 @@
       },
       "recommended_battery_power": {
         "name": "Zalecana moc baterii"
+      },
+      "rce_price": {
+        "name": "Cena RCE"
+      },
+      "rce_buy_price": {
+        "name": "Cena zakupu teraz"
+      },
+      "rce_sell_price": {
+        "name": "Cena sprzedaży teraz"
+      },
+      "rce_status": {
+        "name": "Status RCE",
+        "state": {
+          "disabled": "Wyłączone",
+          "no_data": "Jeszcze brak danych",
+          "error": "Błąd pobierania",
+          "stale": "Nieaktualne",
+          "ok": "OK"
+        }
       },
       "control_state": {
         "name": "Stan sterowania",

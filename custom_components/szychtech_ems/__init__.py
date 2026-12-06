@@ -124,7 +124,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: SzychEmsConfigEntry) -> 
     # the platforms are set up; only now, with everything restored, are the
     # state shown and commands processed, so a stopped EMS never sends one
     # command on its way up. Nothing to do if the defaults were kept.
-    if coordinator.gate.mode is not ControlMode.MONITORING or coordinator.gate.stopped:
+    restored = (
+        coordinator.gate.mode is not ControlMode.MONITORING
+        or coordinator.gate.stopped
+        or coordinator.rce_enabled
+    )
+    if restored:
         await coordinator.async_refresh()
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True

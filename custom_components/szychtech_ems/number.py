@@ -31,6 +31,9 @@ class PreferenceNumberDescription(NumberEntityDescription):
 
     preference: str
     price: bool = False
+    # Which settings object holds the field: the optimiser preferences or the
+    # market price model.
+    target: str = "preferences"
 
 
 PREFERENCE_NUMBERS: tuple[PreferenceNumberDescription, ...] = (
@@ -67,6 +70,41 @@ PREFERENCE_NUMBERS: tuple[PreferenceNumberDescription, ...] = (
         entity_category=EntityCategory.CONFIG,
         price=True,
     ),
+    PreferenceNumberDescription(
+        key="rce_buy_markup",
+        translation_key="rce_buy_markup",
+        preference="buy_markup_per_kwh",
+        target="price_model",
+        native_min_value=0,
+        native_max_value=5,
+        native_step=0.01,
+        mode=NumberMode.BOX,
+        entity_category=EntityCategory.CONFIG,
+        price=True,
+    ),
+    PreferenceNumberDescription(
+        key="rce_sell_factor",
+        translation_key="rce_sell_factor",
+        preference="sell_factor",
+        target="price_model",
+        native_min_value=0.1,
+        native_max_value=3,
+        native_step=0.05,
+        mode=NumberMode.BOX,
+        entity_category=EntityCategory.CONFIG,
+    ),
+    PreferenceNumberDescription(
+        key="min_spread",
+        translation_key="min_spread",
+        preference="min_spread_per_kwh",
+        target="price_model",
+        native_min_value=0,
+        native_max_value=5,
+        native_step=0.01,
+        mode=NumberMode.BOX,
+        entity_category=EntityCategory.CONFIG,
+        price=True,
+    ),
 )
 
 
@@ -93,12 +131,28 @@ class PreferenceNumber(SzychEmsEntity, RestoreNumber):
         if description.price:
             self._attr_native_unit_of_measurement = f"{coordinator.currency}/kWh"
 
+    def _read(self) -> float | None:
+        description = self.entity_description
+        settings = (
+            self.coordinator.price_model
+            if description.target == "price_model"
+            else self.coordinator.preferences
+        )
+        value = getattr(settings, description.preference)
+        return float(value) if value is not None else None
+
+    def _write(self, value: float) -> None:
+        """Apply ``value``; raises InvalidDataError if it is not valid."""
+        description = self.entity_description
+        change = {description.preference: value}
+        if description.target == "price_model":
+            self.coordinator.update_price_model(**change)
+        else:
+            self.coordinator.update_preferences(**change)
+
     @property
     def native_value(self) -> float | None:
-        value = getattr(
-            self.coordinator.preferences, self.entity_description.preference
-        )
-        return float(value) if value is not None else None
+        return self._read()
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -106,9 +160,7 @@ class PreferenceNumber(SzychEmsEntity, RestoreNumber):
         if last is None or last.native_value is None:
             return
         try:
-            self.coordinator.update_preferences(
-                **{self.entity_description.preference: last.native_value}
-            )
+            self._write(last.native_value)
         except InvalidDataError as err:
             _LOGGER.warning(
                 "Ignoring restored %s=%s: %s",
@@ -121,9 +173,7 @@ class PreferenceNumber(SzychEmsEntity, RestoreNumber):
 
     async def async_set_native_value(self, value: float) -> None:
         try:
-            self.coordinator.update_preferences(
-                **{self.entity_description.preference: value}
-            )
+            self._write(value)
         except InvalidDataError as err:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,

@@ -46,7 +46,7 @@ async def test_diagnostic_sensors_have_unique_ids(
         entity_registry, init_integration.entry_id
     )
     diagnostic = [e for e in entries if e.entity_category is EntityCategory.DIAGNOSTIC]
-    assert len(diagnostic) == 4
+    assert len(diagnostic) == 5  # status, modes, source, RCE status
     unique_ids = [e.unique_id for e in entries]
     assert len(unique_ids) == len(set(unique_ids))
     assert all(uid.startswith(f"{init_integration.entry_id}_") for uid in unique_ids)

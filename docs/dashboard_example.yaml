@@ -249,6 +249,84 @@ views:
             grid_options:
               columns: full
       - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: "Ceny rynkowe (RCE)"
+            heading_style: title
+            icon: mdi:chart-bell-curve-cumulative
+          - type: markdown
+            content: "RCE to rynkowa cena energii z PSE. Po włączeniu EMS pobiera ją sam (ceny na jutro pojawiają się po 14:00) i w strategii **Ceny rynkowe (RCE)** decyduje, kiedy sprzedawać, magazynować albo kupować. To jedyna funkcja łącząca się z internetem."
+            grid_options:
+              columns: full
+          - type: tile
+            entity: sensor.dom_rce_market_price
+            vertical: false
+            name: "Cena RCE teraz"
+            icon: mdi:cash-clock
+            color: amber
+            grid_options:
+              columns: 12
+          - type: tile
+            entity: sensor.dom_sale_price_now
+            vertical: false
+            name: "Cena sprzedaży teraz"
+            icon: mdi:cash-plus
+            color: green
+            grid_options:
+              columns: 12
+          - type: tile
+            entity: sensor.dom_purchase_price_now
+            vertical: false
+            name: "Cena zakupu teraz"
+            icon: mdi:cash-minus
+            color: red
+            grid_options:
+              columns: 12
+          - type: tile
+            entity: sensor.dom_rce_status
+            vertical: false
+            name: "Status pobierania"
+            icon: mdi:cloud-download-outline
+            color: blue
+            grid_options:
+              columns: 12
+          - type: tile
+            entity: switch.dom_use_rce_prices
+            name: "Używaj cen RCE"
+            icon: mdi:cloud-sync-outline
+            color: amber
+            features:
+              - type: toggle
+            features_position: bottom
+            grid_options:
+              columns: 12
+          - type: tile
+            entity: select.dom_purchase_price
+            name: "Cena zakupu"
+            icon: mdi:cash-register
+            color: green
+            features:
+              - type: select-options
+            features_position: bottom
+            grid_options:
+              columns: 12
+          - type: markdown
+            content: "{% set c = state_attr('sensor.dom_rce_market_price', 'cheapest_hours') %}{% set w = state_attr('sensor.dom_rce_market_price', 'priciest_hours') %}**Najtańsze godziny:** {{ c | join(', ') if c else '-' }}  \n**Najdroższe godziny:** {{ w | join(', ') if w else '-' }}  \n(+1 oznacza jutro)"
+            grid_options:
+              columns: full
+          - type: entities
+            title: "Ustawienia cen"
+            entities:
+              - entity: number.dom_markup_on_the_rce_purchase_price
+                name: "Narzut do ceny zakupu przy RCE plus narzut"
+              - entity: number.dom_factor_of_the_rce_sale_price
+                name: "Mnożnik ceny sprzedaży względem RCE"
+              - entity: number.dom_minimum_price_spread
+                name: "Minimalna różnica cen, żeby coś się opłacało"
+            grid_options:
+              columns: full
+      - type: grid
         column_span: 4
         cards:
           - type: heading
@@ -270,7 +348,7 @@ views:
               - entity: sensor.dom_simulation_ev_charging_power
                 name: "Ładowarka EV"
             grid_options:
-              columns: 24
+              columns: 16
           - type: history-graph
             title: "Naładowanie magazynu"
             hours_to_show: 24
@@ -278,7 +356,15 @@ views:
               - entity: sensor.dom_simulation_battery_charge
                 name: "Naładowanie magazynu"
             grid_options:
-              columns: 24
+              columns: 16
+          - type: history-graph
+            title: "Cena RCE"
+            hours_to_show: 24
+            entities:
+              - entity: sensor.dom_rce_market_price
+                name: "Cena RCE teraz"
+            grid_options:
+              columns: 16
       - type: grid
         column_span: 4
         cards:
