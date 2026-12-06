@@ -84,7 +84,12 @@ under the same names, whatever units or signs your devices use.
   with **no Home Assistant imports**, tested independently.
 - Works with existing Home Assistant entities from any vendor, and in a
   fully simulated mode without any hardware.
-- All optimisation runs locally. No cloud services, no external AI models.
+- All optimisation runs locally. No external AI models. The single optional
+  exception is the **RCE** market price: when you switch "Use RCE prices" on,
+  the EMS downloads the public hourly/quarter-hourly prices from the PSE open
+  data API (at most every 30 minutes, nothing of yours is sent) and the
+  **Market prices (RCE)** strategy recommends when to sell, store or buy. It is
+  off by default; without prices the strategy acts like self-consumption.
 - Strict separation: optimiser -> safety validator -> command gate -> adapter.
 - **Real device control is disabled** and cannot be enabled accidentally: it is
   not selectable, needs a hardware adapter and an explicit arming, is never

@@ -25,7 +25,14 @@ Pierwsze wydanie. Tryb monitorowania, rekomendacji i sterowania na symulacji.
 - Szkielety adapterów Modbus TCP/RTU i MQTT oraz adapter symulowany (bez
   profili prawdziwych urządzeń).
 - Pulpit przepływów energii z diagramem w stylu Sankey (wersja szeroka i na
-  telefon), motyw SzychTech, tłumaczenia pl i en.
+  telefon), motyw SzychTech, tłumaczenia pl i en. Na laptopie cały diagram
+  mieści się w oknie bez przewijania (wysokość dobierana do wysokości okna,
+  sprawdzona w prawdziwej przeglądarce).
+- Ceny rynkowe RCE z PSE (opcjonalne, domyślnie wyłączone) i strategia
+  **Ceny rynkowe (RCE)**: zalecenia sprzedaży, magazynowania i kupna według
+  cen, z modelem ceny zakupu (stała albo RCE plus narzut), mnożnikiem ceny
+  sprzedaży i minimalną różnicą cen. Koszty w symulacji liczone według RCE.
+  Manifest: `iot_class` zmieniony na `cloud_polling`.
 - Ikony marki, dokumentacja (instalacja, konfiguracja, sterowanie, przykłady,
   raport z audytu).
 
@@ -33,4 +40,6 @@ Pierwsze wydanie. Tryb monitorowania, rekomendacji i sterowania na symulacji.
 
 - Brak rzeczywistego sterowania i adaptera sprzętu (świadomie).
 - Brak sprawdzenia na prawdziwej instalacji z prawdziwymi czujnikami.
-- Prognozy (pogoda, ceny godzinowe) nie są jeszcze używane przez optymalizator.
+- Prognoza produkcji PV (pogoda) nie jest jeszcze używana przez optymalizator.
+- Strategia RCE jest uproszczona: nie zna warunków rozliczeń prosumenta i
+  traktuje zalecenia jako propozycje do sprawdzenia na własnych rachunkach.
