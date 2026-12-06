@@ -38,6 +38,8 @@ from .units import ensure_finite
 
 # Below this the battery stays idle, so it does not flap around zero.
 DEADBAND_W: Final = 50.0
+# The surplus covers this share of the EV's power: the sun runs the charger.
+PV_RUNS_EV_SHARE: Final = 0.9
 
 
 class Strategy(StrEnum):
@@ -79,6 +81,9 @@ class Preferences:
     cheap_price: float | None = None  # per kWh; at or below = cheap
     expensive_price: float | None = None  # per kWh; at or above = expensive
     max_data_age: timedelta = timedelta(minutes=5)
+    # Recommend pausing EV charging while energy is dear and cheaper hours are
+    # coming (needs market prices; never when PV surplus runs the charger).
+    ev_cheap_only: bool = False
 
     def __post_init__(self) -> None:
         if not 0 <= ensure_finite(self.reserve_soc_pct, "reserve_soc_pct") <= 100:
@@ -99,6 +104,17 @@ class Forecast:
 
     pv_remaining_wh: float | None = None
     load_remaining_wh: float | None = None
+    pv_tomorrow_wh: float | None = None
+
+    @property
+    def pv_ahead_wh(self) -> float | None:
+        """PV energy still expected today plus tomorrow (what is known)."""
+        known = [
+            value
+            for value in (self.pv_remaining_wh, self.pv_tomorrow_wh)
+            if value is not None
+        ]
+        return sum(known) if known else None
 
     @property
     def expected_surplus_wh(self) -> float | None:
@@ -278,7 +294,11 @@ class Optimizer:
         return None
 
     def _market_rules(
-        self, state: _State, soc: float, outlook: PriceOutlook | None
+        self,
+        state: _State,
+        soc: float,
+        outlook: PriceOutlook | None,
+        forecast: Forecast | None = None,
     ) -> list[Recommendation]:
         """Price-driven decision of the MARKET strategy (see market.py)."""
         assert self.battery is not None
@@ -305,6 +325,8 @@ class Optimizer:
                 outlook=outlook,
                 export_limit_w=self.grid.max_export_w,
                 import_limit_w=self.grid.max_import_w,
+                headroom_wh=self.battery.headroom_wh(soc),
+                pv_ahead_wh=forecast.pv_ahead_wh if forecast is not None else None,
             )
         )
         if decision is not None:
@@ -322,7 +344,7 @@ class Optimizer:
         soc = state.soc
         strategy = self.prefs.strategy
         if strategy is Strategy.MARKET:
-            return self._market_rules(state, soc, outlook)
+            return self._market_rules(state, soc, outlook, forecast)
         if strategy in (Strategy.COST, Strategy.BALANCED):
             cost = self._cost_rules(state, soc, forecast)
             if cost is not None:
@@ -340,10 +362,19 @@ class Optimizer:
             ReasonCode.DISCHARGE_TO_COVER_LOAD,
         )
 
-    def _ev_rules(self, state: _State, battery_w: float) -> list[Recommendation]:
+    def _ev_rules(
+        self,
+        state: _State,
+        battery_w: float,
+        outlook: PriceOutlook | None = None,
+    ) -> list[Recommendation]:
         recs: list[Recommendation] = []
         if state.ev <= 0:
             return recs
+        if self.prefs.ev_cheap_only and outlook is not None:
+            pause = self._pause_ev(state, outlook)
+            if pause is not None:
+                recs.append(pause)
         if self.prefs.strategy is Strategy.EV_PRIORITY:
             from_pv = min(state.ev, max(state.pv - state.load, 0.0))
             if from_pv > DEADBAND_W:
@@ -369,6 +400,23 @@ class Optimizer:
                     )
                 )
         return recs
+
+    def _pause_ev(self, state: _State, outlook: PriceOutlook) -> Recommendation | None:
+        """Pause EV charging while energy is dear and cheaper hours are coming."""
+        now = outlook.import_now
+        if now is None or not outlook.import_later:
+            return None
+        if state.pv - state.load >= PV_RUNS_EV_SHARE * state.ev:
+            return None  # the sun runs the charger: it is free
+        cheaper = min(outlook.import_later)
+        if outlook.import_is_cheap or cheaper + outlook.min_spread > now:
+            return None  # cheap already, or nothing clearly cheaper ahead
+        return Recommendation(
+            kind=ActionKind.EV_LIMIT,
+            power_w=0.0,
+            reason=ReasonCode.PAUSE_EV_EXPENSIVE,
+            params={"price": now, "cheaper": cheaper},
+        )
 
     # --- public API ------------------------------------------------------------
 
@@ -397,7 +445,7 @@ class Optimizer:
 
         recs = self._battery_rules(state, forecast, outlook)
         battery_w = next((r.power_w for r in recs if r.kind is ActionKind.BATTERY), 0.0)
-        recs.extend(self._ev_rules(state, battery_w))
+        recs.extend(self._ev_rules(state, battery_w, outlook))
         return Plan(
             created_at=snapshot.taken_at,
             strategy=self.prefs.strategy,

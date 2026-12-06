@@ -20,7 +20,7 @@ import bisect
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from enum import StrEnum
 from typing import Final
 from urllib.parse import quote
@@ -160,29 +160,103 @@ class BuyMode(StrEnum):
     RCE_PLUS_MARKUP = "rce_plus_markup"  # dynamic tariff: RCE plus fees
 
 
+class TariffMode(StrEnum):
+    """How the fixed purchase price varies over the day."""
+
+    FLAT = "flat"  # one price all day
+    TWO_ZONE = "two_zone"  # cheap hours and dear hours (for example G12)
+    TWO_ZONE_WEEKEND = "two_zone_weekend"  # as above, weekends all cheap (G12w)
+
+
+def parse_hours(text: str) -> tuple[tuple[int, int], ...]:
+    """Hour ranges such as "22-6,13-15" (local hours; a range may wrap midnight).
+
+    A range runs from its start hour up to, not including, its end hour.
+    """
+    ranges: list[tuple[int, int]] = []
+    for part in text.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        pieces = part.split("-")
+        if len(pieces) != 2 or not all(p.strip().isdigit() for p in pieces):
+            raise PriceDataError(f"hours must look like 22-6,13-15, got {text!r}")
+        start, end = int(pieces[0]), int(pieces[1])
+        if not (0 <= start <= 23 and 0 <= end <= 24) or start == end:
+            raise PriceDataError(f"invalid hour range {part!r}")
+        ranges.append((start, end))
+    if not ranges:
+        raise PriceDataError("at least one cheap hour range is required")
+    return tuple(ranges)
+
+
+def in_hours(ranges: Sequence[tuple[int, int]], hour: int) -> bool:
+    for start, end in ranges:
+        if start < end:
+            if start <= hour < end:
+                return True
+        elif hour >= start or hour < end:  # wraps midnight
+            return True
+    return False
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PriceModel:
-    """How market prices become the EMS's buy and sell prices (per kWh)."""
+    """How market prices and the tariff become the EMS's buy and sell prices
+    (per kWh)."""
 
     buy_mode: BuyMode = BuyMode.FIXED
     buy_markup_per_kwh: float = 0.45
     sell_factor: float = 1.0
     min_spread_per_kwh: float = 0.15
+    # Cost of wearing the battery out by one kWh of throughput; added to the
+    # spread of every operation that cycles the battery.
+    cycle_cost_per_kwh: float = 0.10
+    tariff_mode: TariffMode = TariffMode.FLAT
+    zone_cheap_per_kwh: float = 0.45
+    zone_dear_per_kwh: float = 0.95
+    zone_cheap_hours: str = "22-6,13-15"
 
     def __post_init__(self) -> None:
-        for name in ("buy_markup_per_kwh", "sell_factor", "min_spread_per_kwh"):
+        for name in (
+            "buy_markup_per_kwh",
+            "sell_factor",
+            "min_spread_per_kwh",
+            "cycle_cost_per_kwh",
+            "zone_cheap_per_kwh",
+            "zone_dear_per_kwh",
+        ):
             if not math.isfinite(getattr(self, name)):
                 raise PriceDataError(f"{name} must be a finite number")
         if self.buy_markup_per_kwh < 0:
             raise PriceDataError("buy_markup_per_kwh must not be negative")
         if not 0 < self.sell_factor <= 3:
             raise PriceDataError("sell_factor must be above 0 and at most 3")
-        if self.min_spread_per_kwh < 0:
-            raise PriceDataError("min_spread_per_kwh must not be negative")
+        if self.min_spread_per_kwh < 0 or self.cycle_cost_per_kwh < 0:
+            raise PriceDataError("spread and cycle cost must not be negative")
+        if self.zone_cheap_per_kwh > self.zone_dear_per_kwh:
+            raise PriceDataError("the cheap zone must not cost more than the dear zone")
+        parse_hours(self.zone_cheap_hours)  # refuses nonsense early
 
     def sell(self, pln_per_mwh: float) -> float:
         """Credit for a kWh sold; a non-positive RCE earns nothing."""
         return max(pln_per_mwh, 0.0) / 1000.0 * self.sell_factor
+
+    def zone_price(self, local: datetime) -> float | None:
+        """Tariff price of the zone ``local`` falls in; None for a flat tariff."""
+        if self.tariff_mode is TariffMode.FLAT:
+            return None
+        weekend = local.weekday() >= 5
+        if self.tariff_mode is TariffMode.TWO_ZONE_WEEKEND and weekend:
+            return self.zone_cheap_per_kwh
+        cheap = in_hours(parse_hours(self.zone_cheap_hours), local.hour)
+        return self.zone_cheap_per_kwh if cheap else self.zone_dear_per_kwh
+
+    def fixed_price(self, base_per_kwh: float | None, local: datetime) -> float | None:
+        """The fixed purchase price at ``local``: the tariff zone if one is set,
+        otherwise the base price (configured or read from a sensor)."""
+        zone = self.zone_price(local)
+        return zone if zone is not None else base_per_kwh
 
     def buy(self, pln_per_mwh: float, fixed_per_kwh: float | None) -> float | None:
         """Price of a kWh bought; None when it cannot be known (fixed price
@@ -208,6 +282,12 @@ class PriceOutlook:
     export_later: tuple[float, ...]
     import_later: tuple[float, ...]
     min_spread: float
+    cycle_cost: float = 0.0
+
+    @property
+    def cycle_spread(self) -> float:
+        """The spread an operation that cycles the battery has to beat."""
+        return self.min_spread + self.cycle_cost
 
     @property
     def max_export_window(self) -> float:
@@ -248,8 +328,12 @@ def build_outlook(
     now: datetime,
     fixed_import_per_kwh: float | None,
     horizon_hours: int = 24,
+    tz: tzinfo = UTC,
 ) -> PriceOutlook | None:
-    """Outlook at ``now``, or None when the curve does not cover ``now``."""
+    """Outlook at ``now``, or None when the curve does not cover ``now``.
+
+    ``tz`` is the local time zone: tariff zones are local hours.
+    """
     raw_now = curve.mwh_at(now)
     if raw_now is None:
         return None
@@ -259,16 +343,24 @@ def build_outlook(
     import_later = tuple(
         price
         for h in later
-        if (price := model.buy(h.pln_per_mwh, fixed_import_per_kwh)) is not None
+        if (
+            price := model.buy(
+                h.pln_per_mwh,
+                model.fixed_price(fixed_import_per_kwh, h.start.astimezone(tz)),
+            )
+        )
+        is not None
     )
+    fixed_now = model.fixed_price(fixed_import_per_kwh, now.astimezone(tz))
     return PriceOutlook(
         at=now,
         export_now=model.sell(raw_now),
         export_raw_mwh=raw_now,
-        import_now=model.buy(raw_now, fixed_import_per_kwh),
+        import_now=model.buy(raw_now, fixed_now),
         export_later=export_later,
         import_later=import_later,
         min_spread=model.min_spread_per_kwh,
+        cycle_cost=model.cycle_cost_per_kwh,
     )
 
 

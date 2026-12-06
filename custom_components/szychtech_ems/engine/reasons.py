@@ -36,6 +36,7 @@ class ReasonCode(StrEnum):
     SELL_FROM_BATTERY_PEAK = "sell_from_battery_peak"
     CHARGE_FROM_GRID_FOR_PEAK = "charge_from_grid_for_peak"
     PRICE_DATA_MISSING = "price_data_missing"
+    PAUSE_EV_EXPENSIVE = "pause_ev_expensive"
     # Safety validator
     APPROVED = "approved"
     CLAMPED_TO_POWER_LIMIT = "clamped_to_power_limit"
@@ -129,6 +130,10 @@ _TEXTS: Final[dict[str, dict[ReasonCode, str]]] = {
         ),
         ReasonCode.PRICE_DATA_MISSING: (
             "No current market prices: acting like self-consumption."
+        ),
+        ReasonCode.PAUSE_EV_EXPENSIVE: (
+            "Pausing EV charging: energy costs {price:.2f}/kWh now and "
+            "{cheaper:.2f}/kWh is coming."
         ),
         ReasonCode.APPROVED: "Approved.",
         ReasonCode.CLAMPED_TO_POWER_LIMIT: (
@@ -244,6 +249,10 @@ _TEXTS: Final[dict[str, dict[ReasonCode, str]]] = {
         ),
         ReasonCode.PRICE_DATA_MISSING: (
             "Brak aktualnych cen rynkowych: działanie jak przy autokonsumpcji."
+        ),
+        ReasonCode.PAUSE_EV_EXPENSIVE: (
+            "Wstrzymanie ładowania EV: energia kosztuje teraz {price:.2f}/kWh, "
+            "a wkrótce będzie {cheaper:.2f}/kWh."
         ),
         ReasonCode.APPROVED: "Zatwierdzone.",
         ReasonCode.CLAMPED_TO_POWER_LIMIT: (

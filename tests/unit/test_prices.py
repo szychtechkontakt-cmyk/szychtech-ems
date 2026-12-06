@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, timezone
 from typing import Any
 
 import pytest
@@ -16,8 +16,11 @@ from engine.prices import (
     PriceDataError,
     PriceModel,
     PricePoint,
+    TariffMode,
     build_outlook,
     extreme_hours,
+    in_hours,
+    parse_hours,
     parse_rce,
     rce_query_url,
 )
@@ -285,3 +288,90 @@ def test_negative_rce_is_kept_raw_but_credited_as_zero() -> None:
     assert outlook.export_raw_mwh == pytest.approx(-80.0)
     assert outlook.export_now == 0
     assert not outlook.export_is_peak
+
+
+# --- tariff zones and cycle cost ---------------------------------------------
+
+
+def test_hour_ranges_are_parsed_and_wrap_midnight() -> None:
+    assert parse_hours("22-6,13-15") == ((22, 6), (13, 15))
+    assert parse_hours(" 0-24 ") == ((0, 24),)
+    ranges = parse_hours("22-6,13-15")
+    cheap = [hour for hour in range(24) if in_hours(ranges, hour)]
+    assert cheap == [0, 1, 2, 3, 4, 5, 13, 14, 22, 23]
+
+
+@pytest.mark.parametrize(
+    "bad", ["", " ", "abc", "25-3", "5-5", "1-2-3", "a-b", "-", "22", "3-30"]
+)
+def test_bad_hour_ranges_are_refused(bad: str) -> None:
+    with pytest.raises(PriceDataError):
+        parse_hours(bad)
+
+
+SATURDAY_NOON = datetime(2026, 6, 20, 12, 0)  # noqa: DTZ001 - local, time zone free
+MONDAY_NOON = datetime(2026, 6, 22, 12, 0)  # noqa: DTZ001
+MONDAY_NIGHT = datetime(2026, 6, 22, 23, 0)  # noqa: DTZ001
+
+
+def test_a_flat_tariff_has_no_zones() -> None:
+    model = PriceModel()
+    assert model.zone_price(MONDAY_NOON) is None
+    assert model.fixed_price(0.8, MONDAY_NOON) == 0.8
+
+
+def test_two_zone_tariffs_price_the_hours_of_the_day() -> None:
+    model = PriceModel(
+        tariff_mode=TariffMode.TWO_ZONE,
+        zone_cheap_per_kwh=0.4,
+        zone_dear_per_kwh=0.9,
+        zone_cheap_hours="22-6",
+    )
+    assert model.zone_price(MONDAY_NIGHT) == 0.4
+    assert model.zone_price(MONDAY_NOON) == 0.9
+    assert model.zone_price(SATURDAY_NOON) == 0.9  # weekends have no discount here
+    assert model.fixed_price(1.23, MONDAY_NOON) == 0.9  # the zone beats the base
+
+
+def test_the_weekend_tariff_is_cheap_all_weekend() -> None:
+    model = PriceModel(tariff_mode=TariffMode.TWO_ZONE_WEEKEND)
+    assert model.zone_price(SATURDAY_NOON) == model.zone_cheap_per_kwh
+    assert model.zone_price(MONDAY_NOON) == model.zone_dear_per_kwh
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"zone_cheap_per_kwh": 2.0, "zone_dear_per_kwh": 1.0},
+        {"zone_cheap_hours": "nonsense"},
+        {"cycle_cost_per_kwh": -0.1},
+        {"zone_cheap_per_kwh": float("nan")},
+    ],
+)
+def test_tariff_and_cycle_settings_are_validated(bad: dict[str, Any]) -> None:
+    with pytest.raises(PriceDataError):
+        PriceModel(**bad)
+
+
+def test_the_outlook_follows_the_tariff_zones_hour_by_hour() -> None:
+    model = PriceModel(
+        tariff_mode=TariffMode.TWO_ZONE,
+        zone_cheap_per_kwh=0.4,
+        zone_dear_per_kwh=0.9,
+        zone_cheap_hours="1-3",
+    )
+    local = timezone(timedelta(hours=2))  # 23:00 UTC is 01:00 local
+    outlook = build_outlook(day_curve(), model, T0, 5.0, tz=local)
+    assert outlook is not None
+    assert outlook.import_now == pytest.approx(0.4)  # the zone, not the base 5.0
+    # 02:00 is still cheap, 03:00 to 06:00 are dear.
+    assert outlook.import_later == pytest.approx((0.4, 0.9, 0.9, 0.9, 0.9))
+    assert outlook.import_is_cheap
+
+
+def test_cycle_cost_raises_the_bar_for_cycling_the_battery() -> None:
+    model = PriceModel(min_spread_per_kwh=0.15, cycle_cost_per_kwh=0.25)
+    outlook = build_outlook(day_curve(), model, T0, 1.0)
+    assert outlook is not None
+    assert outlook.cycle_cost == 0.25
+    assert outlook.cycle_spread == pytest.approx(0.40)

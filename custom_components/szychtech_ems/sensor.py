@@ -21,6 +21,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util
 
@@ -343,6 +344,50 @@ PRICE_SENSORS: tuple[SzychEmsSensorEntityDescription, ...] = (
     ),
 )
 
+
+def _forecast_kwh(data: EmsData, field: str) -> float | None:
+    forecast = data.forecast
+    value = getattr(forecast, field, None) if forecast is not None else None
+    return None if value is None else round(float(value) / 1000.0, 3)
+
+
+def _forecast_attributes(data: EmsData) -> dict[str, Any]:
+    return {"source": data.forecast.source if data.forecast else None}
+
+
+FORECAST_SENSORS: tuple[SzychEmsSensorEntityDescription, ...] = (
+    SzychEmsSensorEntityDescription(
+        key="pv_forecast_remaining",
+        translation_key="pv_forecast_remaining",
+        device_class=SensorDeviceClass.ENERGY,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=1,
+        value_fn=lambda data: _forecast_kwh(data, "remaining_today_wh"),
+        attr_fn=_forecast_attributes,
+    ),
+    SzychEmsSensorEntityDescription(
+        key="pv_forecast_tomorrow",
+        translation_key="pv_forecast_tomorrow",
+        device_class=SensorDeviceClass.ENERGY,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=1,
+        value_fn=lambda data: _forecast_kwh(data, "tomorrow_wh"),
+        attr_fn=_forecast_attributes,
+    ),
+)
+
+# Energy counted from the power sensors in entities mode: key and the power
+# quantity that has to be configured for it to make sense.
+ACCUMULATED_ENERGY: tuple[tuple[str, Quantity], ...] = (
+    ("pv_energy", Quantity.PV_POWER),
+    ("load_energy", Quantity.LOAD_POWER),
+    ("grid_import_energy", Quantity.GRID_POWER),
+    ("grid_export_energy", Quantity.GRID_POWER),
+    ("battery_charge_energy", Quantity.BATTERY_POWER),
+    ("battery_discharge_energy", Quantity.BATTERY_POWER),
+    ("ev_energy", Quantity.EV_POWER),
+)
+
 NO_COMMAND = "no_command"
 
 RECOMMENDATION_DESCRIPTION = SensorEntityDescription(
@@ -388,6 +433,27 @@ async def async_setup_entry(
         SzychEmsSensor(coordinator, description)
         for description in (*DIAGNOSTIC_SENSORS, *PRICE_SENSORS)
     ]
+    # The PV forecast: always in the simulation, otherwise if a sensor is set.
+    if coordinator.simulator is not None or coordinator.forecast_sources:
+        entities.extend(
+            SzychEmsSensor(coordinator, description) for description in FORECAST_SENSORS
+        )
+    if coordinator.source_mode is SourceMode.HA_ENTITIES:
+        entities.extend(
+            AccumulatedEnergySensor(
+                coordinator,
+                SensorEntityDescription(
+                    key=key,
+                    translation_key=key,
+                    device_class=SensorDeviceClass.ENERGY,
+                    state_class=SensorStateClass.TOTAL_INCREASING,
+                    native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+                    suggested_display_precision=2,
+                ),
+            )
+            for key, quantity in ACCUMULATED_ENERGY
+            if quantity in coordinator.entity_sources
+        )
     entities.extend(
         [
             RecommendationSensor(coordinator, RECOMMENDATION_DESCRIPTION),
@@ -430,6 +496,31 @@ class SzychEmsSensor(SzychEmsEntity, SensorEntity):
         if self.entity_description.attr_fn is None:
             return None
         return self.entity_description.attr_fn(self.coordinator.data)
+
+
+class AccumulatedEnergySensor(SzychEmsEntity, SensorEntity, RestoreEntity):
+    """Energy the EMS counted from the power sensors, for the Energy panel.
+
+    Only ever grows; restored after a restart so the total carries on.
+    """
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_state()
+        if last is None:
+            return
+        try:
+            kwh = float(last.state)
+        except ValueError:
+            return
+        self.coordinator.energy.restore(self.entity_description.key, kwh * 1000.0)
+
+    @property
+    def native_value(self) -> float:
+        watt_hours = self.coordinator.energy.totals.get(
+            self.entity_description.key, 0.0
+        )
+        return round(watt_hours / 1000.0, 4)
 
 
 class SzychEmsFlowSensor(SzychEmsEntity, SensorEntity):

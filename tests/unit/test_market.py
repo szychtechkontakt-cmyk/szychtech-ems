@@ -16,7 +16,13 @@ from engine.models import (
     Quantity,
     Reading,
 )
-from engine.optimizer import ActionKind, Optimizer, Preferences, Strategy
+from engine.optimizer import (
+    ActionKind,
+    Forecast,
+    Optimizer,
+    Preferences,
+    Strategy,
+)
 from engine.prices import PriceOutlook
 from engine.reasons import ReasonCode
 from engine.safety import SafetyValidator, Verdict
@@ -35,6 +41,7 @@ def outlook(
     export_later: tuple[float, ...] = (),
     import_later: tuple[float, ...] = (1.0, 1.0, 1.0, 1.0),
     spread: float = 0.15,
+    cycle_cost: float = 0.0,
 ) -> PriceOutlook:
     return PriceOutlook(
         at=NOW,
@@ -44,6 +51,7 @@ def outlook(
         export_later=export_later,
         import_later=import_later,
         min_spread=spread,
+        cycle_cost=cycle_cost,
     )
 
 
@@ -57,6 +65,8 @@ def market(
     discharge: float = 4000,
     export_limit: float | None = None,
     import_limit: float | None = None,
+    headroom_wh: float = 5000,
+    pv_ahead_wh: float | None = None,
 ) -> MarketDecision | None:
     return decide(
         MarketInput(
@@ -70,6 +80,8 @@ def market(
             outlook=prices,
             export_limit_w=export_limit,
             import_limit_w=import_limit,
+            headroom_wh=headroom_wh,
+            pv_ahead_wh=pv_ahead_wh,
         )
     )
 
@@ -348,3 +360,162 @@ def test_market_plans_still_pass_through_the_safety_validator() -> None:
     assert action.verdict in (Verdict.APPROVED, Verdict.CLAMPED)
     assert action.approved_power_w is not None
     assert -action.approved_power_w <= export_limit + 500 + 1e-6
+
+
+# --- cycle cost, PV forecast and EV charging by price ------------------------
+
+
+def test_the_cycle_cost_stops_a_marginal_storing() -> None:
+    marginal = outlook(export_now=0.4, export_later=(0.6,), cycle_cost=0.0)
+    assert market(marginal).reason is ReasonCode.STORE_FOR_LATER  # type: ignore[union-attr]
+    worn = outlook(export_now=0.4, export_later=(0.6,), cycle_cost=0.45)
+    decision = market(worn)
+    assert decision is not None
+    assert decision.reason is ReasonCode.SELL_PV_NOW  # a 0.50 gain < 0.15 + 0.45
+
+
+def test_the_cycle_cost_stops_a_marginal_sale_from_the_battery() -> None:
+    prices = peak_prices(export_now=1.5, export_later=(1.2,))
+    assert market(prices, pv=0, load=500) is not None  # 1.5 - 1.11 > 0.15
+    thin = peak_prices(export_now=1.5, export_later=(1.2,), cycle_cost=0.4)
+    decision = market(thin, pv=0, load=500)
+    assert decision is None or decision.reason is not ReasonCode.SELL_FROM_BATTERY_PEAK
+
+
+def test_pv_that_will_refill_the_battery_makes_a_sale_attractive() -> None:
+    prices = peak_prices(export_now=1.2, export_later=(0.3,))
+    plain = market(prices, pv=0, load=500)
+    assert plain is None or plain.reason is not ReasonCode.SELL_FROM_BATTERY_PEAK
+    # 100 kWh of PV ahead against a 10 kWh battery: the refill is free.
+    sunny = market(prices, pv=0, load=500, pv_ahead_wh=100_000)
+    assert sunny is not None
+    assert sunny.reason is ReasonCode.SELL_FROM_BATTERY_PEAK
+    assert sunny.params["refill"] == pytest.approx(0.3 / 0.9025)
+
+
+def test_a_small_forecast_does_not_count_as_a_free_refill() -> None:
+    prices = peak_prices(export_now=1.2, export_later=(0.3,))
+    cloudy = market(prices, pv=0, load=500, pv_ahead_wh=3_000)
+    assert cloudy is None or cloudy.reason is not ReasonCode.SELL_FROM_BATTERY_PEAK
+
+
+def test_no_grid_charging_when_the_sun_will_do_it_for_free() -> None:
+    prices = outlook(
+        import_now=0.5,
+        import_later=(1.0, 1.2, 0.9),
+        export_later=(1.0,),
+        export_now=0.1,
+    )
+    assert (
+        market(prices, pv=0, load=500).reason  # type: ignore[union-attr]
+        is ReasonCode.CHARGE_FROM_GRID_FOR_PEAK
+    )
+    sunny = market(prices, pv=0, load=500, pv_ahead_wh=100_000)
+    assert sunny is None or sunny.reason is not ReasonCode.CHARGE_FROM_GRID_FOR_PEAK
+
+
+def test_the_optimiser_hands_the_forecast_to_the_market_rules() -> None:
+    forecast = Forecast(pv_remaining_wh=20_000, pv_tomorrow_wh=60_000)
+    assert forecast.pv_ahead_wh == 80_000
+    prices = peak_prices(export_now=1.2, export_later=(0.3,))
+    snap = snapshot(pv=0, load=500, soc=80)
+    plain = optimizer().plan(snap, outlook=prices)
+    sunny = optimizer().plan(snap, forecast=forecast, outlook=prices)
+    assert plain.primary is not None
+    assert plain.primary.reason is not ReasonCode.SELL_FROM_BATTERY_PEAK
+    assert sunny.primary is not None
+    assert sunny.primary.reason is ReasonCode.SELL_FROM_BATTERY_PEAK
+
+
+def ev_snapshot(*, pv: float, load: float, ev: float) -> EnergySnapshot:
+    def r(value: float) -> Reading:
+        return Reading(value=value, measured_at=NOW, source="test")
+
+    return EnergySnapshot(
+        taken_at=NOW,
+        readings={
+            Quantity.PV_POWER: r(pv),
+            Quantity.LOAD_POWER: r(load),
+            Quantity.EV_POWER: r(ev),
+            Quantity.BATTERY_SOC: r(50),
+        },
+    )
+
+
+def ev_optimizer(*, cheap_only: bool) -> Optimizer:
+    return Optimizer(
+        battery=BATTERY,
+        grid=GridLimits(),
+        preferences=Preferences(strategy=Strategy.MARKET, ev_cheap_only=cheap_only),
+    )
+
+
+def ev_prices(**overrides: object) -> PriceOutlook:
+    values: dict[str, object] = {
+        "export_now": 0.3,
+        "import_now": 1.0,
+        "import_later": (0.5, 0.4, 0.45, 0.9),
+    }
+    values.update(overrides)
+    return outlook(**values)  # type: ignore[arg-type]
+
+
+def ev_limit(plan: object) -> object:
+    return next(
+        (r for r in plan.recommendations if r.kind is ActionKind.EV_LIMIT),  # type: ignore[attr-defined]
+        None,
+    )
+
+
+def test_ev_charging_is_paused_while_energy_is_dear_and_cheaper_is_coming() -> None:
+    plan = ev_optimizer(cheap_only=True).plan(
+        ev_snapshot(pv=0, load=500, ev=7000), outlook=ev_prices()
+    )
+    rec = ev_limit(plan)
+    assert rec is not None
+    assert rec.reason is ReasonCode.PAUSE_EV_EXPENSIVE  # type: ignore[attr-defined]
+    assert rec.power_w == 0.0  # type: ignore[attr-defined]
+    assert "Pausing EV charging" in rec.explain("en")  # type: ignore[attr-defined]
+
+
+def test_ev_charging_is_left_alone_by_default() -> None:
+    plan = ev_optimizer(cheap_only=False).plan(
+        ev_snapshot(pv=0, load=500, ev=7000), outlook=ev_prices()
+    )
+    assert ev_limit(plan) is None
+
+
+def test_the_sun_running_the_charger_is_never_paused() -> None:
+    plan = ev_optimizer(cheap_only=True).plan(
+        ev_snapshot(pv=8000, load=500, ev=7000), outlook=ev_prices()
+    )
+    assert ev_limit(plan) is None
+
+
+def test_ev_charging_continues_when_it_is_cheap_or_nothing_cheaper_is_ahead() -> None:
+    optimizer_on = ev_optimizer(cheap_only=True)
+    cheap_now = ev_prices(import_now=0.3, import_later=(0.5, 0.9, 1.0, 0.8))
+    assert (
+        ev_limit(
+            optimizer_on.plan(ev_snapshot(pv=0, load=500, ev=7000), outlook=cheap_now)
+        )
+        is None
+    )
+    nothing_better = ev_prices(import_now=1.0, import_later=(1.0, 0.95, 1.0))
+    assert (
+        ev_limit(
+            optimizer_on.plan(
+                ev_snapshot(pv=0, load=500, ev=7000), outlook=nothing_better
+            )
+        )
+        is None
+    )
+    # No prices at all: no pausing on a guess.
+    assert ev_limit(optimizer_on.plan(ev_snapshot(pv=0, load=500, ev=7000))) is None
+    # And an idle charger has nothing to pause.
+    assert (
+        ev_limit(
+            optimizer_on.plan(ev_snapshot(pv=0, load=500, ev=0), outlook=ev_prices())
+        )
+        is None
+    )

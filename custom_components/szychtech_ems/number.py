@@ -31,8 +31,8 @@ class PreferenceNumberDescription(NumberEntityDescription):
 
     preference: str
     price: bool = False
-    # Which settings object holds the field: the optimiser preferences or the
-    # market price model.
+    # Which settings object holds the field: the optimiser preferences, the
+    # market price model ("price_model") or the alert settings ("alerts").
     target: str = "preferences"
 
 
@@ -94,6 +94,54 @@ PREFERENCE_NUMBERS: tuple[PreferenceNumberDescription, ...] = (
         entity_category=EntityCategory.CONFIG,
     ),
     PreferenceNumberDescription(
+        key="cycle_cost",
+        translation_key="cycle_cost",
+        preference="cycle_cost_per_kwh",
+        target="price_model",
+        native_min_value=0,
+        native_max_value=5,
+        native_step=0.01,
+        mode=NumberMode.BOX,
+        entity_category=EntityCategory.CONFIG,
+        price=True,
+    ),
+    PreferenceNumberDescription(
+        key="zone_cheap_price",
+        translation_key="zone_cheap_price",
+        preference="zone_cheap_per_kwh",
+        target="price_model",
+        native_min_value=-5,
+        native_max_value=20,
+        native_step=0.01,
+        mode=NumberMode.BOX,
+        entity_category=EntityCategory.CONFIG,
+        price=True,
+    ),
+    PreferenceNumberDescription(
+        key="zone_dear_price",
+        translation_key="zone_dear_price",
+        preference="zone_dear_per_kwh",
+        target="price_model",
+        native_min_value=-5,
+        native_max_value=20,
+        native_step=0.01,
+        mode=NumberMode.BOX,
+        entity_category=EntityCategory.CONFIG,
+        price=True,
+    ),
+    PreferenceNumberDescription(
+        key="alert_price",
+        translation_key="alert_price",
+        preference="price_per_kwh",
+        target="alerts",
+        native_min_value=0,
+        native_max_value=20,
+        native_step=0.05,
+        mode=NumberMode.BOX,
+        entity_category=EntityCategory.CONFIG,
+        price=True,
+    ),
+    PreferenceNumberDescription(
         key="min_spread",
         translation_key="min_spread",
         preference="min_spread_per_kwh",
@@ -133,11 +181,10 @@ class PreferenceNumber(SzychEmsEntity, RestoreNumber):
 
     def _read(self) -> float | None:
         description = self.entity_description
-        settings = (
-            self.coordinator.price_model
-            if description.target == "price_model"
-            else self.coordinator.preferences
-        )
+        settings = {
+            "price_model": self.coordinator.price_model,
+            "alerts": self.coordinator.alert_settings,
+        }.get(description.target, self.coordinator.preferences)
         value = getattr(settings, description.preference)
         return float(value) if value is not None else None
 
@@ -147,6 +194,8 @@ class PreferenceNumber(SzychEmsEntity, RestoreNumber):
         change = {description.preference: value}
         if description.target == "price_model":
             self.coordinator.update_price_model(**change)
+        elif description.target == "alerts":
+            self.coordinator.update_alert_settings(**change)
         else:
             self.coordinator.update_preferences(**change)
 

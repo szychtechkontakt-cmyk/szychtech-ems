@@ -29,6 +29,8 @@ CONF_BATTERY_SOC_ENTITY: Final = "battery_soc_entity"
 CONF_EV_POWER_ENTITY: Final = "ev_power_entity"
 CONF_IMPORT_PRICE_ENTITY: Final = "import_price_entity"
 CONF_EXPORT_PRICE_ENTITY: Final = "export_price_entity"
+CONF_PV_FORECAST_REMAINING_ENTITY: Final = "pv_forecast_remaining_entity"
+CONF_PV_FORECAST_TOMORROW_ENTITY: Final = "pv_forecast_tomorrow_entity"
 CONF_INVERT_GRID_SIGN: Final = "invert_grid_sign"
 CONF_INVERT_BATTERY_SIGN: Final = "invert_battery_sign"
 

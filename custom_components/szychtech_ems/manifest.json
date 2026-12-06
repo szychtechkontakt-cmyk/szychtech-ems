@@ -1,6 +1,7 @@
 {
   "domain": "szychtech_ems",
   "name": "SzychTech EMS",
+  "after_dependencies": ["logbook"],
   "categories": [
     "energy.solar_batteries",
     "energy.ev_charging",

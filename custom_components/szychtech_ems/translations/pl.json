@@ -52,6 +52,8 @@
           "ev_power_entity": "Moc ładowarki EV",
           "import_price_entity": "Cena energii kupowanej z sieci",
           "export_price_entity": "Cena energii oddawanej do sieci",
+          "pv_forecast_remaining_entity": "Prognoza PV: energia jeszcze oczekiwana dziś",
+          "pv_forecast_tomorrow_entity": "Prognoza PV: energia oczekiwana jutro",
           "invert_grid_sign": "Sensor sieci pokazuje oddawanie jako wartość dodatnią",
           "invert_battery_sign": "Sensor baterii pokazuje rozładowanie jako wartość dodatnią"
         },
@@ -121,6 +123,8 @@
           "ev_power_entity": "Moc ładowarki EV",
           "import_price_entity": "Cena energii kupowanej z sieci",
           "export_price_entity": "Cena energii oddawanej do sieci",
+          "pv_forecast_remaining_entity": "Prognoza PV: energia jeszcze oczekiwana dziś",
+          "pv_forecast_tomorrow_entity": "Prognoza PV: energia oczekiwana jutro",
           "invert_grid_sign": "Sensor sieci pokazuje oddawanie jako wartość dodatnią",
           "invert_battery_sign": "Sensor baterii pokazuje rozładowanie jako wartość dodatnią"
         }
@@ -222,6 +226,19 @@
           "fixed": "Stała (taryfa)",
           "rce_plus_markup": "RCE plus narzut"
         }
+      },
+      "tariff_mode": {
+        "name": "Taryfa",
+        "state": {
+          "flat": "Jedna cena przez całą dobę",
+          "two_zone": "Dwie strefy (jak G12)",
+          "two_zone_weekend": "Dwie strefy, weekendy tanio (jak G12w)"
+        }
+      }
+    },
+    "text": {
+      "zone_cheap_hours": {
+        "name": "Godziny strefy taniej"
       }
     },
     "switch": {
@@ -230,6 +247,12 @@
       },
       "use_rce": {
         "name": "Używaj cen RCE"
+      },
+      "ev_cheap_only": {
+        "name": "Ładuj samochód tylko gdy tanio"
+      },
+      "notifications": {
+        "name": "Powiadomienia"
       }
     },
     "number": {
@@ -250,6 +273,18 @@
       },
       "min_spread": {
         "name": "Minimalna różnica cen"
+      },
+      "cycle_cost": {
+        "name": "Koszt zużycia baterii"
+      },
+      "zone_cheap_price": {
+        "name": "Cena w strefie taniej"
+      },
+      "zone_dear_price": {
+        "name": "Cena w strefie drogiej"
+      },
+      "alert_price": {
+        "name": "Próg alertu ceny"
       }
     },
     "sensor": {
@@ -274,6 +309,7 @@
           "sell_from_battery_peak": "Sprzedaj z magazynu w szczycie",
           "charge_from_grid_for_peak": "Ładuj z sieci na szczyt cen",
           "price_data_missing": "Brak cen rynkowych",
+          "pause_ev_expensive": "Wstrzymaj ładowanie EV (droga energia)",
           "approved": "Zatwierdzone",
           "clamped_to_power_limit": "Zmniejszone (limit mocy)",
           "clamped_to_grid_limit": "Zmniejszone (limit przyłącza)",
@@ -297,6 +333,12 @@
       },
       "recommended_battery_power": {
         "name": "Zalecana moc baterii"
+      },
+      "pv_forecast_remaining": {
+        "name": "Prognoza PV: reszta dnia"
+      },
+      "pv_forecast_tomorrow": {
+        "name": "Prognoza PV: jutro"
       },
       "rce_price": {
         "name": "Cena RCE"

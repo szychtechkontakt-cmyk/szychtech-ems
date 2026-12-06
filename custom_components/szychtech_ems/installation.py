@@ -28,6 +28,8 @@ from .const import (
     CONF_INVERT_BATTERY_SIGN,
     CONF_INVERT_GRID_SIGN,
     CONF_LOAD_POWER_ENTITY,
+    CONF_PV_FORECAST_REMAINING_ENTITY,
+    CONF_PV_FORECAST_TOMORROW_ENTITY,
     CONF_PV_POWER_ENTITY,
     SIMULATION_DEFAULTS,
 )
@@ -99,6 +101,16 @@ def entity_sources(options: Mapping[str, Any]) -> dict[Quantity, str]:
         for quantity, key in ENTITY_OPTIONS.items()
         if options.get(key)
     }
+
+
+def forecast_sources(options: Mapping[str, Any]) -> dict[str, str]:
+    """Configured PV forecast sensors: "remaining" (energy still expected today)
+    and "tomorrow" (energy expected tomorrow); unconfigured ones are omitted."""
+    sources = {
+        "remaining": options.get(CONF_PV_FORECAST_REMAINING_ENTITY),
+        "tomorrow": options.get(CONF_PV_FORECAST_TOMORROW_ENTITY),
+    }
+    return {name: str(entity) for name, entity in sources.items() if entity}
 
 
 def inverted_quantities(options: Mapping[str, Any]) -> frozenset[Quantity]:

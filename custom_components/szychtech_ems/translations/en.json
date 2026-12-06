@@ -52,6 +52,8 @@
           "ev_power_entity": "EV charger power",
           "import_price_entity": "Price of energy bought from the grid",
           "export_price_entity": "Price of energy sold to the grid",
+          "pv_forecast_remaining_entity": "PV forecast: energy still expected today",
+          "pv_forecast_tomorrow_entity": "PV forecast: energy expected tomorrow",
           "invert_grid_sign": "Grid sensor shows export as positive",
           "invert_battery_sign": "Battery sensor shows discharging as positive"
         },
@@ -121,6 +123,8 @@
           "ev_power_entity": "EV charger power",
           "import_price_entity": "Price of energy bought from the grid",
           "export_price_entity": "Price of energy sold to the grid",
+          "pv_forecast_remaining_entity": "PV forecast: energy still expected today",
+          "pv_forecast_tomorrow_entity": "PV forecast: energy expected tomorrow",
           "invert_grid_sign": "Grid sensor shows export as positive",
           "invert_battery_sign": "Battery sensor shows discharging as positive"
         }
@@ -222,6 +226,19 @@
           "fixed": "Fixed (tariff)",
           "rce_plus_markup": "RCE plus markup"
         }
+      },
+      "tariff_mode": {
+        "name": "Tariff",
+        "state": {
+          "flat": "One price all day",
+          "two_zone": "Two zones (like G12)",
+          "two_zone_weekend": "Two zones, weekends cheap (like G12w)"
+        }
+      }
+    },
+    "text": {
+      "zone_cheap_hours": {
+        "name": "Cheap zone hours"
       }
     },
     "switch": {
@@ -230,6 +247,12 @@
       },
       "use_rce": {
         "name": "Use RCE prices"
+      },
+      "ev_cheap_only": {
+        "name": "Charge the car only when cheap"
+      },
+      "notifications": {
+        "name": "Notifications"
       }
     },
     "number": {
@@ -250,6 +273,18 @@
       },
       "min_spread": {
         "name": "Minimum price spread"
+      },
+      "cycle_cost": {
+        "name": "Battery wear cost"
+      },
+      "zone_cheap_price": {
+        "name": "Cheap zone price"
+      },
+      "zone_dear_price": {
+        "name": "Dear zone price"
+      },
+      "alert_price": {
+        "name": "Price alert threshold"
       }
     },
     "sensor": {
@@ -274,6 +309,7 @@
           "sell_from_battery_peak": "Sell from the battery at the peak",
           "charge_from_grid_for_peak": "Charge from the grid for the peak",
           "price_data_missing": "No market prices",
+          "pause_ev_expensive": "Pause EV charging (dear energy)",
           "approved": "Approved",
           "clamped_to_power_limit": "Reduced (power limit)",
           "clamped_to_grid_limit": "Reduced (grid limit)",
@@ -297,6 +333,12 @@
       },
       "recommended_battery_power": {
         "name": "Recommended battery power"
+      },
+      "pv_forecast_remaining": {
+        "name": "PV forecast: rest of today"
+      },
+      "pv_forecast_tomorrow": {
+        "name": "PV forecast: tomorrow"
       },
       "rce_price": {
         "name": "RCE market price"

@@ -295,7 +295,7 @@ def test_all_reason_codes_have_both_languages() -> None:
     params: dict[str, object] = {"power": 1.0, "price": 1.0, "reserve": 1.0}
     params |= {"limit": 1.0, "soc": 1.0, "quantities": "x"}
     params |= {"failures": 3, "seconds": 5.0, "error": "x"}
-    params |= {"later": 1.0, "peak": 1.0, "refill": 1.0}
+    params |= {"later": 1.0, "peak": 1.0, "refill": 1.0, "cheaper": 0.5}
     for code in ReasonCode:
         assert explain(code, params, "en")
         assert explain(code, params, "pl")

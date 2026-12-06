@@ -35,6 +35,13 @@ from .reasons import ReasonCode
 # Below this the battery stays idle, so it does not flap around zero.
 MIN_POWER_W: Final = 50.0
 
+# PV is expected to refill the battery for free when the energy still to come
+# (today's remainder plus tomorrow) is at least this many times what the
+# battery can take, the house using the rest. Never less than this share of the
+# capacity counts as "the room to refill".
+PV_FILL_FACTOR: Final = 2.0
+MIN_REFILL_SHARE: Final = 0.25
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class MarketInput:
@@ -48,6 +55,16 @@ class MarketInput:
     outlook: PriceOutlook
     export_limit_w: float | None
     import_limit_w: float | None
+    headroom_wh: float = 0.0  # room left in the battery below its maximum charge
+    pv_ahead_wh: float | None = None  # PV still expected today plus tomorrow
+
+
+def pv_will_refill(inp: MarketInput) -> bool:
+    """True when the PV forecast says the battery will be refilled for free."""
+    if inp.pv_ahead_wh is None:
+        return False
+    room = max(inp.headroom_wh, MIN_REFILL_SHARE * inp.battery.capacity_wh)
+    return inp.pv_ahead_wh >= PV_FILL_FACTOR * room
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -73,24 +90,29 @@ def decide(inp: MarketInput) -> MarketDecision | None:
     later_export = max(outlook.export_later, default=0.0)
     later_import = outlook.max_import_later or 0.0
     later_value = eta * max(later_export, later_import)
+    refills_free = pv_will_refill(inp)
+    spread = outlook.cycle_spread  # beaten by anything that cycles the battery
 
     # 1. Sell from the battery at the peak of the window.
     if inp.can_discharge_w > 0 and outlook.export_now > 0 and outlook.export_is_peak:
         cheapest = outlook.min_import_later
-        if cheapest is not None:
-            refill = cheapest / eta
-            if outlook.export_now - refill >= outlook.min_spread:
-                power = min(inp.can_discharge_w, _export_headroom_w(inp))
-                if power > MIN_POWER_W:
-                    return MarketDecision(
-                        power_w=-power,
-                        reason=ReasonCode.SELL_FROM_BATTERY_PEAK,
-                        params={
-                            "price": outlook.export_now,
-                            "peak": outlook.max_export_window,
-                            "refill": refill,
-                        },
-                    )
+        if refills_free:
+            # PV will refill it: the energy costs what its surplus would fetch.
+            refill: float | None = min(outlook.export_later, default=0.0) / eta
+        else:
+            refill = None if cheapest is None else cheapest / eta
+        if refill is not None and outlook.export_now - refill >= spread:
+            power = min(inp.can_discharge_w, _export_headroom_w(inp))
+            if power > MIN_POWER_W:
+                return MarketDecision(
+                    power_w=-power,
+                    reason=ReasonCode.SELL_FROM_BATTERY_PEAK,
+                    params={
+                        "price": outlook.export_now,
+                        "peak": outlook.max_export_window,
+                        "refill": refill,
+                    },
+                )
 
     # 2. PV surplus: store it or sell it now.
     if inp.net_w > MIN_POWER_W:
@@ -111,7 +133,7 @@ def decide(inp: MarketInput) -> MarketDecision | None:
             return None
         if inp.can_charge_w <= 0:
             return None  # full: nothing to decide, the surplus is exported
-        if later_value - outlook.export_now >= outlook.min_spread:
+        if later_value - outlook.export_now >= spread:
             return MarketDecision(
                 power_w=min(inp.net_w, inp.can_charge_w),
                 reason=ReasonCode.STORE_FOR_LATER,
@@ -126,9 +148,10 @@ def decide(inp: MarketInput) -> MarketDecision | None:
     # 3. No surplus: charge from the grid when it is cheap and pays off later.
     if (
         inp.can_charge_w > 0
+        and not refills_free  # no point buying what the sun will bring for free
         and outlook.import_now is not None
         and outlook.import_is_cheap
-        and later_value - outlook.import_now >= outlook.min_spread
+        and later_value - outlook.import_now >= spread
     ):
         power = inp.can_charge_w
         if inp.import_limit_w is not None:

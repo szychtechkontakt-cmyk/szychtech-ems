@@ -5,7 +5,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
+from .alerts import AlertCenter, AlertSettings
 from .const import (
     CONF_SOURCE_MODE,
     DEFAULT_CHEAP_PRICE,
@@ -27,6 +28,8 @@ from .const import (
 )
 from .engine.adapters.base import CommandKind
 from .engine.control import CommandGate, ControlMode, GateReport, GateSettings
+from .engine.energy import EnergyAccumulator, powers_from_snapshot
+from .engine.forecast import PvForecast, parse_energy_wh, simulated_pv_forecast
 from .engine.ingest import IngestResult, RawState, build_snapshot
 from .engine.models import (
     BatterySpec,
@@ -36,7 +39,7 @@ from .engine.models import (
     Reading,
     Tariff,
 )
-from .engine.optimizer import Optimizer, Plan, Preferences
+from .engine.optimizer import Forecast, Optimizer, Plan, Preferences
 from .engine.prices import (
     BuyMode,
     HourPrice,
@@ -56,6 +59,7 @@ from .engine.simulator import (
 from .installation import (
     battery_from_options,
     entity_sources,
+    forecast_sources,
     grid_from_options,
     inverted_quantities,
 )
@@ -63,6 +67,9 @@ from .rce import RceFeed
 from .sim_config import simulation_config_from_options
 
 _LOGGER = logging.getLogger(__name__)
+
+# A forecast sensor not updated for this long is not trusted.
+FORECAST_MAX_AGE = timedelta(hours=6)
 
 type SzychEmsConfigEntry = ConfigEntry[EmsCoordinator]
 
@@ -98,6 +105,9 @@ class PriceStatus:
     hourly: tuple[HourPrice, ...] = ()
     cheapest: tuple[HourPrice, ...] = ()
     priciest: tuple[HourPrice, ...] = ()
+    # The best sale price of the local day after today, and its hour.
+    tomorrow_peak_sell: float | None = None
+    tomorrow_peak_hour: HourPrice | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,6 +125,9 @@ class EmsData:
     safety: SafetyReport | None = None
     control: GateReport | None = None  # what the command gate did with the plan
     prices: PriceStatus | None = None  # the market price feed (RCE)
+    forecast: PvForecast | None = None  # expected PV energy
+    # Entities mode: energy counted from the power sensors, Wh by sensor key.
+    energy_wh: dict[str, float] = dataclasses.field(default_factory=dict)
     # Entities mode: problems per quantity, e.g. {"pv_power": "unavailable"}.
     data_issues: dict[str, str] = dataclasses.field(default_factory=dict)
 
@@ -160,6 +173,10 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
         self.rce_enabled = False
         self.price_model = PriceModel()
         self.rce = RceFeed(hass)
+        # Energy counted from power sensors (entities mode), alerts and the log.
+        self.energy = EnergyAccumulator()
+        self.alert_settings = AlertSettings()
+        self.alerts = AlertCenter(hass, config_entry.entry_id, config_entry.title)
         # Safe state at every start: monitoring, not armed, not stopped.
         self.gate = CommandGate(
             mode=ControlMode.MONITORING,
@@ -178,6 +195,7 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
             self.battery = battery_from_options(options)
             self.grid = grid_from_options(options)
         self.entity_sources = entity_sources(options)
+        self.forecast_sources = forecast_sources(options)
         self.inverted = inverted_quantities(options)
         if self.simulator is not None:
             self.simulator.price_provider = self._market_tariff
@@ -220,25 +238,70 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
         if not enabled:
             self.rce.clear()
 
+    def update_alert_settings(self, **changes: Any) -> None:
+        """Change the alert settings; raises InvalidDataError if invalid."""
+        self.alert_settings = dataclasses.replace(self.alert_settings, **changes)
+
+    def _local_zone(self) -> Any:
+        return dt_util.DEFAULT_TIME_ZONE
+
     def _market_tariff(self, when: datetime, base: Tariff) -> Tariff | None:
-        """Prices of the simulated installation from the RCE, if available."""
+        """Prices of the simulated installation from the tariff zones and the
+        RCE, where they apply; None keeps the configured tariff."""
+        model = self.price_model
+        local = when.astimezone(self._local_zone())
+        fixed = model.fixed_price(base.import_per_kwh, local)
         curve = self.rce.curve if self.rce_enabled else None
         raw = curve.mwh_at(when.astimezone(UTC)) if curve is not None else None
         if raw is None:
-            return None
-        buy = self.price_model.buy(raw, base.import_per_kwh)
+            if fixed == base.import_per_kwh:
+                return None
+            return Tariff(
+                import_per_kwh=fixed if fixed is not None else base.import_per_kwh,
+                export_per_kwh=base.export_per_kwh,
+                currency=base.currency,
+            )
+        buy = model.buy(raw, fixed)
         if buy is None:
             return None
         return Tariff(
             import_per_kwh=buy,
-            export_per_kwh=self.price_model.sell(raw),
+            export_per_kwh=model.sell(raw),
             currency=base.currency,
         )
+
+    @staticmethod
+    def _with_prices(
+        snapshot: EnergySnapshot,
+        *,
+        import_price: float | None = None,
+        export_price: float | None = None,
+        source: str,
+    ) -> EnergySnapshot:
+        """The snapshot with its import and/or export price replaced."""
+        readings = dict(snapshot.readings)
+        if import_price is not None:
+            readings[Quantity.IMPORT_PRICE] = Reading(
+                value=import_price, measured_at=snapshot.taken_at, source=source
+            )
+        if export_price is not None:
+            readings[Quantity.EXPORT_PRICE] = Reading(
+                value=export_price, measured_at=snapshot.taken_at, source=source
+            )
+        return EnergySnapshot(taken_at=snapshot.taken_at, readings=readings)
 
     def _apply_prices(
         self, snapshot: EnergySnapshot | None
     ) -> tuple[EnergySnapshot | None, PriceOutlook | None, PriceStatus]:
-        """Market prices into the snapshot, plus the outlook for the optimiser."""
+        """Tariff zones and market prices into the snapshot, plus the outlook
+        for the optimiser."""
+        zone = self._local_zone()
+        now = dt_util.utcnow()
+        zone_now = self.price_model.zone_price(now.astimezone(zone))
+        if snapshot is not None and zone_now is not None:
+            snapshot = self._with_prices(
+                snapshot, import_price=zone_now, source="tariff"
+            )
         if not self.rce_enabled:
             return snapshot, None, PriceStatus(state="disabled")
         curve = self.rce.curve
@@ -246,15 +309,17 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
             state = "error" if self.rce.last_error else "no_data"
             return snapshot, None, PriceStatus(state=state, error=self.rce.last_error)
 
-        now = dt_util.utcnow()
         fixed = (
             snapshot.fresh_value(Quantity.IMPORT_PRICE, self.preferences.max_data_age)
             if snapshot is not None
             else None
         )
-        outlook = build_outlook(curve, self.price_model, now, fixed)
+        outlook = build_outlook(curve, self.price_model, now, fixed, tz=zone)
         hourly = tuple(curve.hourly(now, 36))
         cheapest, priciest = extreme_hours(hourly[:24], 3)
+        today = now.astimezone(zone).date()
+        tomorrow = [h for h in hourly if h.start.astimezone(zone).date() > today]
+        peak = max(tomorrow, key=lambda h: h.pln_per_mwh, default=None)
         status = PriceStatus(
             state="ok" if outlook is not None else "stale",
             rce_mwh=outlook.export_raw_mwh if outlook is not None else None,
@@ -266,20 +331,49 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
             hourly=hourly,
             cheapest=tuple(cheapest),
             priciest=tuple(priciest),
+            tomorrow_peak_sell=(
+                self.price_model.sell(peak.pln_per_mwh) if peak is not None else None
+            ),
+            tomorrow_peak_hour=peak,
         )
         if outlook is None or snapshot is None:
             return snapshot, outlook, status
-
-        readings = dict(snapshot.readings)
-        readings[Quantity.EXPORT_PRICE] = Reading(
-            value=outlook.export_now, measured_at=snapshot.taken_at, source="rce"
+        dynamic_buy = self.price_model.buy_mode is BuyMode.RCE_PLUS_MARKUP
+        priced = self._with_prices(
+            snapshot,
+            export_price=outlook.export_now,
+            import_price=outlook.import_now if dynamic_buy else None,
+            source="rce",
         )
-        if self.price_model.buy_mode is BuyMode.RCE_PLUS_MARKUP and outlook.import_now:
-            readings[Quantity.IMPORT_PRICE] = Reading(
-                value=outlook.import_now, measured_at=snapshot.taken_at, source="rce"
-            )
-        priced = EnergySnapshot(taken_at=snapshot.taken_at, readings=readings)
         return priced, outlook, status
+
+    def _read_forecast(self) -> PvForecast | None:
+        """Expected PV energy: from the model (simulation) or the user's forecast
+        sensors (entities mode). Stale or unusable sensors give no forecast."""
+        if self.simulator is not None:
+            cfg = self.simulator.config
+            return simulated_pv_forecast(
+                dt_util.now(), cfg.pv_peak_w, cfg.sunrise_h, cfg.sunset_h
+            )
+        values: dict[str, float | None] = {}
+        for name, entity_id in self.forecast_sources.items():
+            state = self.hass.states.get(entity_id)
+            values[name] = None
+            if state is None:
+                continue
+            reported = max(state.last_updated, state.last_reported)
+            if dt_util.utcnow() - reported > FORECAST_MAX_AGE:
+                continue
+            values[name] = parse_energy_wh(
+                state.state, state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+            )
+        if all(value is None for value in values.values()):
+            return None
+        return PvForecast(
+            remaining_today_wh=values.get("remaining"),
+            tomorrow_wh=values.get("tomorrow"),
+            source=", ".join(self.forecast_sources.values()),
+        )
 
     def set_control_mode(self, mode: ControlMode) -> None:
         """Choose how far the EMS may go. Real control is not available here:
@@ -296,12 +390,24 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
             self.gate.resume()
 
     def _plan(
-        self, snapshot: EnergySnapshot, outlook: PriceOutlook | None = None
+        self,
+        snapshot: EnergySnapshot,
+        outlook: PriceOutlook | None = None,
+        forecast: PvForecast | None = None,
     ) -> tuple[Plan, SafetyReport]:
         optimizer = Optimizer(
             battery=self.battery, grid=self.grid, preferences=self.preferences
         )
-        plan = optimizer.plan(snapshot, outlook=outlook)
+        plan = optimizer.plan(
+            snapshot,
+            forecast=Forecast(
+                pv_remaining_wh=forecast.remaining_today_wh if forecast else None,
+                pv_tomorrow_wh=forecast.tomorrow_wh if forecast else None,
+            )
+            if forecast is not None
+            else None,
+            outlook=outlook,
+        )
         validator = SafetyValidator(
             battery=self.battery,
             grid=self.grid,
@@ -342,10 +448,18 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
             if data_issues:
                 _LOGGER.debug("Data source problems: %s", data_issues)
 
+        # Energy counted from the power sensors, for the Energy panel.
+        if self.source_mode is SourceMode.HA_ENTITIES and snapshot is not None:
+            self.energy.add(
+                snapshot.taken_at,
+                powers_from_snapshot(snapshot, self.preferences.max_data_age),
+            )
+
         snapshot, outlook, prices = self._apply_prices(snapshot)
+        forecast = self._read_forecast()
         plan = safety = None
         if snapshot is not None:
-            plan, safety = self._plan(snapshot, outlook)
+            plan, safety = self._plan(snapshot, outlook, forecast)
 
         # Every command passes the gate; it decides whether anything is sent.
         control = await self.gate.async_process(safety, snapshot, dt_util.utcnow())
@@ -356,7 +470,7 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
                 ev_limit_w=points.get(CommandKind.EV_LIMIT),
             )
 
-        return EmsData(
+        data = EmsData(
             status=EmsStatus.DEGRADED if data_issues else EmsStatus.OK,
             operating_mode=OperatingMode(self.gate.mode.value),
             source_mode=self.source_mode,
@@ -368,5 +482,12 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
             safety=safety,
             control=control,
             prices=prices,
+            forecast=forecast,
+            energy_wh=dict(self.energy.totals),
             data_issues=data_issues,
         )
+        # The recommendation log and the alerts.
+        language = self.hass.config.language
+        self.alerts.log_recommendation(data, language)
+        self.alerts.process(data, self.alert_settings, data.last_update, language)
+        return data

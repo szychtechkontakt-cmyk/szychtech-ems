@@ -11,7 +11,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from .coordinator import SzychEmsConfigEntry
 from .engine.control import ControlMode
 from .engine.optimizer import Strategy
-from .engine.prices import BuyMode
+from .engine.prices import BuyMode, TariffMode
 from .entity import SzychEmsEntity
 
 PARALLEL_UPDATES = 0
@@ -44,6 +44,12 @@ RCE_BUY_MODE_DESCRIPTION = SelectEntityDescription(
     entity_category=EntityCategory.CONFIG,
     options=[mode.value for mode in BuyMode],
 )
+TARIFF_MODE_DESCRIPTION = SelectEntityDescription(
+    key="tariff_mode",
+    translation_key="tariff_mode",
+    entity_category=EntityCategory.CONFIG,
+    options=[mode.value for mode in TariffMode],
+)
 
 
 async def async_setup_entry(
@@ -57,6 +63,7 @@ async def async_setup_entry(
             StrategySelect(coordinator, STRATEGY_DESCRIPTION),
             ControlModeSelect(coordinator, CONTROL_MODE_DESCRIPTION),
             RceBuyModeSelect(coordinator, RCE_BUY_MODE_DESCRIPTION),
+            TariffModeSelect(coordinator, TARIFF_MODE_DESCRIPTION),
         ]
     )
 
@@ -127,4 +134,24 @@ class RceBuyModeSelect(SzychEmsEntity, SelectEntity, RestoreEntity):
 
     async def async_select_option(self, option: str) -> None:
         self.coordinator.update_price_model(buy_mode=BuyMode(option))
+        await self.coordinator.async_request_refresh()
+
+
+class TariffModeSelect(SzychEmsEntity, SelectEntity, RestoreEntity):
+    """How the fixed purchase price varies over the day: one price, two zones
+    (cheap and dear hours, like G12) or two zones with weekends cheap (G12w).
+    Restored after a restart."""
+
+    @property
+    def current_option(self) -> str:
+        return self.coordinator.price_model.tariff_mode.value
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_state()
+        if last is not None and last.state in {m.value for m in TariffMode}:
+            self.coordinator.update_price_model(tariff_mode=TariffMode(last.state))
+
+    async def async_select_option(self, option: str) -> None:
+        self.coordinator.update_price_model(tariff_mode=TariffMode(option))
         await self.coordinator.async_request_refresh()

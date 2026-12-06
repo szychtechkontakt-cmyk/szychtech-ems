@@ -52,6 +52,8 @@ from .const import (
     CONF_INVERT_BATTERY_SIGN,
     CONF_INVERT_GRID_SIGN,
     CONF_LOAD_POWER_ENTITY,
+    CONF_PV_FORECAST_REMAINING_ENTITY,
+    CONF_PV_FORECAST_TOMORROW_ENTITY,
     CONF_PV_PEAK_KW,
     CONF_PV_POWER_ENTITY,
     CONF_SOURCE_MODE,
@@ -92,6 +94,8 @@ ENTITY_KEYS = (
     CONF_EV_POWER_ENTITY,
     CONF_IMPORT_PRICE_ENTITY,
     CONF_EXPORT_PRICE_ENTITY,
+    CONF_PV_FORECAST_REMAINING_ENTITY,
+    CONF_PV_FORECAST_TOMORROW_ENTITY,
 )
 
 
@@ -154,6 +158,12 @@ ENTITIES_SCHEMA = probatio.Schema(
         probatio.Optional(CONF_EV_POWER_ENTITY): _sensor(SensorDeviceClass.POWER),
         probatio.Optional(CONF_IMPORT_PRICE_ENTITY): _sensor(),
         probatio.Optional(CONF_EXPORT_PRICE_ENTITY): _sensor(),
+        probatio.Optional(CONF_PV_FORECAST_REMAINING_ENTITY): _sensor(
+            SensorDeviceClass.ENERGY
+        ),
+        probatio.Optional(CONF_PV_FORECAST_TOMORROW_ENTITY): _sensor(
+            SensorDeviceClass.ENERGY
+        ),
         probatio.Required(CONF_INVERT_GRID_SIGN): BooleanSelector(),
         probatio.Required(CONF_INVERT_BATTERY_SIGN): BooleanSelector(),
     }

@@ -68,6 +68,10 @@ HEIGHT_CLASSES: Final[tuple[tuple[int | None, int], ...]] = (
 # Option names, kept in sync with const.py by tests/unit/test_dashboard.py.
 OPT_BATTERY_CAPACITY: Final = "battery_capacity_kwh"
 OPT_EV_CHARGER: Final = "ev_charger_kw"
+OPT_FORECAST_ENTITIES: Final = (
+    "pv_forecast_remaining_entity",
+    "pv_forecast_tomorrow_entity",
+)
 OPT_ENTITY_TO_FLOW: Final[dict[str, tuple[str, ...]]] = {
     "pv_power_entity": ("pv_power",),
     "load_power_entity": ("load_power",),
@@ -154,6 +158,18 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "s_sell_factor": "Mnożnik ceny sprzedaży względem RCE",
         "s_spread": "Minimalna różnica cen, żeby coś się opłacało",
         "rce_history": "Cena RCE",
+        "pv_forecast_today": "Prognoza PV: reszta dnia",
+        "pv_forecast_tomorrow": "Prognoza PV: jutro",
+        "tariff_title": "Taryfa i koszty",
+        "t_tariff": "Taryfa (zmienność ceny zakupu w ciągu doby)",
+        "t_zone_cheap": "Cena w strefie taniej",
+        "t_zone_dear": "Cena w strefie drogiej",
+        "t_zone_hours": "Godziny strefy taniej, na przykład 22-6,13-15",
+        "t_cycle": "Koszt zużycia baterii (za kWh przepustowości)",
+        "alerts_title": "Samochód i powiadomienia",
+        "t_ev_cheap": "Ładuj samochód tylko gdy tanio",
+        "t_notify": "Powiadomienia w Home Assistant",
+        "t_alert_price": "Alert, gdy jutrzejsza cena sprzedaży osiągnie",
         "history": "Historia z 24 godzin",
         "power_history": "Moce",
         "energy": "Energia i oszczędności",
@@ -243,6 +259,18 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "s_sell_factor": "Factor of the sale price relative to the RCE",
         "s_spread": "Minimum price spread for anything to pay off",
         "rce_history": "RCE price",
+        "pv_forecast_today": "PV forecast: rest of today",
+        "pv_forecast_tomorrow": "PV forecast: tomorrow",
+        "tariff_title": "Tariff and costs",
+        "t_tariff": "Tariff (how the purchase price varies over the day)",
+        "t_zone_cheap": "Cheap zone price",
+        "t_zone_dear": "Dear zone price",
+        "t_zone_hours": "Cheap zone hours, for example 22-6,13-15",
+        "t_cycle": "Battery wear cost (per kWh of throughput)",
+        "alerts_title": "Car and notifications",
+        "t_ev_cheap": "Charge the car only when cheap",
+        "t_notify": "Notifications in Home Assistant",
+        "t_alert_price": "Alert when tomorrow's sale price reaches",
         "history": "24 hour history",
         "power_history": "Power",
         "energy": "Energy and savings",
@@ -412,8 +440,23 @@ def entity_ids(
     add("switch", "use_rce", main)
     add("number", "cheap_price", main)
     add("number", "expensive_price", main)
-    for key in ("rce_buy_markup", "rce_sell_factor", "min_spread"):
+    for key in (
+        "rce_buy_markup",
+        "rce_sell_factor",
+        "min_spread",
+        "cycle_cost",
+        "zone_cheap_price",
+        "zone_dear_price",
+        "alert_price",
+    ):
         add("number", key, main)
+    add("select", "tariff_mode", main)
+    add("text", "zone_cheap_hours", main)
+    add("switch", "ev_cheap_only", main)
+    add("switch", "notifications", main)
+    if simulation or any(options.get(key) for key in OPT_FORECAST_ENTITIES):
+        add("sensor", "pv_forecast_remaining", main)
+        add("sensor", "pv_forecast_tomorrow", main)
     if has_battery(options):
         add("sensor", "recommended_battery_power", main)
         add("number", "reserve_soc", main)
@@ -726,6 +769,16 @@ def build_dashboard(
         for key, label, icon, color in KPI_TILES
         if key in e
     ]
+    now_cards += [
+        _full(
+            _tile(e[key], name=t[label], icon="mdi:weather-sunny-alert", color="amber")
+        )
+        for key, label in (
+            ("pv_forecast_remaining", "pv_forecast_today"),
+            ("pv_forecast_tomorrow", "pv_forecast_tomorrow"),
+        )
+        if key in e
+    ]
     sections.append({"type": "grid", "column_span": 1, "cards": now_cards})
     sections.append(hero_section)
 
@@ -918,6 +971,34 @@ def build_dashboard(
                     }
                 )
             )
+        # Tariff zones, battery wear and the settings of the car and the alerts.
+        for title, rows in (
+            (
+                "tariff_title",
+                (
+                    ("tariff_mode", "t_tariff"),
+                    ("zone_cheap_price", "t_zone_cheap"),
+                    ("zone_dear_price", "t_zone_dear"),
+                    ("zone_cheap_hours", "t_zone_hours"),
+                    ("cycle_cost", "t_cycle"),
+                ),
+            ),
+            (
+                "alerts_title",
+                (
+                    ("ev_cheap_only", "t_ev_cheap"),
+                    ("notifications", "t_notify"),
+                    ("alert_price", "t_alert_price"),
+                ),
+            ),
+        ):
+            entries = [
+                {"entity": e[key], "name": t[label]} for key, label in rows if key in e
+            ]
+            if entries:
+                rce_cards.append(
+                    _full({"type": "entities", "title": t[title], "entities": entries})
+                )
         sections.append({"type": "grid", "column_span": 2, "cards": rce_cards})
 
     # History: full width, two graphs side by side, legend with readable names.

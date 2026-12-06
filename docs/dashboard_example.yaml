@@ -271,6 +271,22 @@ views:
             features_position: bottom
             grid_options:
               columns: full
+          - type: tile
+            entity: sensor.dom_pv_forecast_rest_of_today
+            vertical: false
+            name: "Prognoza PV: reszta dnia"
+            icon: mdi:weather-sunny-alert
+            color: amber
+            grid_options:
+              columns: full
+          - type: tile
+            entity: sensor.dom_pv_forecast_tomorrow
+            vertical: false
+            name: "Prognoza PV: jutro"
+            icon: mdi:weather-sunny-alert
+            color: amber
+            grid_options:
+              columns: full
       - type: grid
         column_span: 4
         cards:
@@ -460,6 +476,32 @@ views:
                 name: "Mnożnik ceny sprzedaży względem RCE"
               - entity: number.dom_minimum_price_spread
                 name: "Minimalna różnica cen, żeby coś się opłacało"
+            grid_options:
+              columns: full
+          - type: entities
+            title: "Taryfa i koszty"
+            entities:
+              - entity: select.dom_tariff
+                name: "Taryfa (zmienność ceny zakupu w ciągu doby)"
+              - entity: number.dom_cheap_zone_price
+                name: "Cena w strefie taniej"
+              - entity: number.dom_dear_zone_price
+                name: "Cena w strefie drogiej"
+              - entity: text.dom_cheap_zone_hours
+                name: "Godziny strefy taniej, na przykład 22-6,13-15"
+              - entity: number.dom_battery_wear_cost
+                name: "Koszt zużycia baterii (za kWh przepustowości)"
+            grid_options:
+              columns: full
+          - type: entities
+            title: "Samochód i powiadomienia"
+            entities:
+              - entity: switch.dom_charge_the_car_only_when_cheap
+                name: "Ładuj samochód tylko gdy tanio"
+              - entity: switch.dom_notifications
+                name: "Powiadomienia w Home Assistant"
+              - entity: number.dom_price_alert_threshold
+                name: "Alert, gdy jutrzejsza cena sprzedaży osiągnie"
             grid_options:
               columns: full
       - type: grid
