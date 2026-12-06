@@ -25,12 +25,49 @@ Home Assistant, pulpit, testy, dokumentacja, pakiet HACS i licencja.
 | Sensory i encje | poprawne | tłumaczenia pl i en kontrolowane testami, brak encji bez tłumaczenia stanów, atrybut `simulated` na wartościach wirtualnych |
 | Typowanie | czyste | `mypy` strict dla silnika i testów, `mypy` integracji względem prawdziwego HA w CI |
 | Obsługa wyjątków | poprawna | szerokie `except Exception` występują tylko w adapterach Modbus i MQTT i celowo zamieniają każdą awarię transportu na `AdapterError`; anulowanie zadania nie jest połykane |
-| Testy jednostkowe | przechodzą | 391 testów (Windows i Linux, Python 3.13), pokrycie silnika około 96 % (1438 instrukcji, 56 niepokrytych) |
-| Testy integracyjne | przechodzą | 68 testów z prawdziwym Home Assistant 2026.10.4 w CI, w tym tryby sterowania, zatrzymanie, przywracanie po restarcie i wyładowanie integracji |
+| Testy jednostkowe | przechodzą | 441 testów (Windows i Linux, Python 3.13), pokrycie silnika około 97 % (1700 instrukcji, 58 niepokrytych) |
+| Testy integracyjne | przechodzą | 81 testów z prawdziwym Home Assistant 2026.10.4 w CI, w tym tryby sterowania, zatrzymanie, przywracanie po restarcie i wyładowanie integracji |
 | Bezpieczeństwo sterowania | spełnione w zakresie wersji | patrz niżej |
 | Dokumentacja | kompletna | instalacja, konfiguracja, sterowanie, przykłady, architektura, lista zmian, polityka bezpieczeństwa, zasady współpracy; przykładowy kod z dokumentacji jest wykonywany w testach, a odnośniki sprawdzane |
 | Instalacja przez HACS | gotowa do sprawdzenia | repozytorium publiczne, `hacs.json`, tematy repozytorium, ikony marki w `brand/`; instalacja z prawdziwego HACS nie była jeszcze wykonana |
 | Licencja | poprawna | Apache-2.0, pełny tekst w `LICENSE`, zgodnie z `pyproject.toml` |
+
+## Aktualizacja: ceny rynkowe RCE i układ pulpitu
+
+Po pierwszej wersji audytu doszły dwie zmiany, sprawdzone tak samo (testy,
+CI, prawdziwa przeglądarka):
+
+- **Ceny RCE z PSE i strategia „Ceny rynkowe (RCE)”.** Czysty silnik
+  (`engine/prices.py`, `engine/market.py`) z testami własnościowymi, klient
+  pobierania (`rce.py`) i testy integracyjne z udawanym serwerem PSE. Pobieranie
+  jest opcjonalne i domyślnie wyłączone, bo to jedyna funkcja łącząca się z
+  internetem. Zabezpieczenia klienta: limit czasu i rozmiaru, podążanie tylko
+  za adresem PSE, ponawianie po 5 minutach, przerwa co najmniej 30 minut między
+  pobraniami, a awaria nie zakłóca reszty EMS. Strategia bez cen działa jak
+  autokonsumpcja i mówi o tym w uzasadnieniu. Format odpowiedzi PSE sprawdziłem
+  na żywym API 6 grudnia 2026 (kwadranse, zł za MWh, czas wiersza to koniec
+  kwadransa, 100 wierszy na stronę), a działanie w Home Assistant na instancji
+  testowej z prawdziwymi cenami (status OK, ceny i rekomendacja).
+- **Układ pulpitu.** Pomiar w prawdziwej przeglądarce (Edge) pokazał, że na
+  laptopie 1229×600 diagram kończył się na 749 px, czyli poza oknem.
+  Pierwsza poprawka liczona w kolumnach siatki okazała się krucha, bo liczba
+  kolumn widoku zależy od szerokości (mój błąd, wykryty kolejnym pomiarem).
+  Obecne rozwiązanie dobiera wysokość pola diagramu do wysokości okna (cztery
+  klasy), a obraz skaluje się do pola. Zmierzone dolne krawędzie diagramu:
+  553 px (okno 600), 617 px (650), 681 px (730), 745 px (940). Testy pilnują, że
+  klasy pokrywają każdy rozmiar okna dokładnie raz i że pole mieści się w
+  najmniejszym oknie swojej klasy.
+
+Znane ograniczenia tej części:
+
+- Model RCE jest uproszczony: nie zna warunków rozliczeń prosumenta (na przykład
+  zasad depozytu) ani prognozy produkcji PV. Zalecenia sprzedaży z magazynu i
+  ładowania z sieci to propozycje do sprawdzenia na własnych rachunkach.
+- Testy CI używają udawanego PSE. Zgodność z prawdziwym API sprawdziłem ręcznie
+  jednorazowo, więc zmiana formatu po stronie PSE wymagałaby poprawki.
+- Wysokości klas okna wynikają z pomiaru w Edge. Inne przeglądarki i nietypowe
+  paski narzędzi mogą się nieco różnić, a okna niższe niż 600 px nie są
+  obsługiwane.
 
 ## Bezpieczeństwo sterowania
 
@@ -97,7 +134,8 @@ dokumentacji.
 - **Instalacja z HACS.** Nie wykonano jej na prawdziwym HACS. Walidacja
   automatyczna przechodzi, ale pierwsza instalacja z HACS wymaga potwierdzenia.
 - **Test długotrwały.** Nie wykonano wielodniowego testu stabilności.
-- **Prognozy.** Optymalizator nie używa prognoz pogody ani cen godzinowych.
+- **Prognozy.** Optymalizator nie używa prognozy produkcji PV (pogody). Ceny
+  rynkowe są używane tylko po włączeniu RCE.
 - **Ocena jakości HA.** Nie przeprowadzono formalnej oceny wg skali jakości
   Home Assistant (`quality_scale`).
 - **Wydanie.** Nie utworzono jeszcze wydania ani tagu w GitHub. Wersja w
@@ -108,7 +146,7 @@ dokumentacji.
 
 **Wersja 0.1.0 nadaje się do publikacji jako wersja wstępna (beta) w
 repozytorium niestandardowym HACS**, w trybach monitorowania, rekomendacji i
-sterowania na symulacji. Ostatni przebieg CI (commit `9908bd7`) jest zielony:
+sterowania na symulacji. Ostatni przebieg CI (commit `16d2008`) jest zielony:
 testy jednostkowe na Windows i Linuksie, testy integracyjne z Home Assistant
 2026.10.4, `hassfest` i walidacja HACS bez wyłączonego sprawdzania ikon marki.
 
