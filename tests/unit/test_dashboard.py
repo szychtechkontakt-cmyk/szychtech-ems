@@ -179,7 +179,10 @@ def test_dashboard_is_a_sections_view_with_the_flow_image() -> None:
         assert picture["fit_mode"] == "contain"  # never cropped
         assert picture["show_name"] is False
         assert picture["show_state"] is False
-        assert picture["aspect_ratio"] == f"{flow_svg.WIDTH}:{flow_svg.HEIGHT}"
+        # Either a fixed aspect ratio or (large screens) the height of grid rows.
+        expected = f"{flow_svg.WIDTH}:{flow_svg.HEIGHT}"
+        assert picture.get("aspect_ratio", expected) == expected
+        assert "aspect_ratio" in picture or picture["grid_options"]["rows"] > 0
     assert any(c["type"] == "gauge" for c in cards)
     assert any(c["type"] == "history-graph" for c in cards)
     assert result["title"].endswith("(symulacja)")
@@ -220,10 +223,11 @@ def test_the_diagram_section_comes_first_so_it_starts_at_the_top() -> None:
 
 def test_each_screen_class_gets_exactly_one_variant_of_the_diagram() -> None:
     groups = variants(flow_section(build()))
+    large = dashboard.large_screen_queries()
     assert set(groups) == {
         dashboard.PHONE_QUERY,
         dashboard.MEDIUM_QUERY,
-        dashboard.LARGE_QUERY,
+        *(query for query, _rows in large),
     }
     # Phones: the tall diagram, everything full width.
     phone = groups[dashboard.PHONE_QUERY]
@@ -232,30 +236,58 @@ def test_each_screen_class_gets_exactly_one_variant_of_the_diagram() -> None:
     # Medium screens: the wide diagram full width, legend below.
     medium = groups[dashboard.MEDIUM_QUERY]
     assert medium[0]["entity"] == WIDE_ENTITY
+    assert medium[0]["aspect_ratio"] == dashboard.FLOW_ASPECT_RATIO
     assert all(c["grid_options"]["columns"] == "full" for c in medium)
-    # Large screens: a smaller wide diagram with the legend beside it, so the
-    # whole picture fits the screen without scrolling.
-    large = groups[dashboard.LARGE_QUERY]
-    assert large[0]["entity"] == WIDE_ENTITY
-    # The section spans 3 view columns of 12 grid units: 36 units in all.
-    total = dashboard.COLUMNS_PER_SPAN * flow_section(build())["column_span"]
-    picture_columns = large[0]["grid_options"]["columns"]
-    assert picture_columns == 24  # two thirds of the section
-    assert picture_columns / total == pytest.approx(2 / 3)
-    for card in large[1:]:  # legend and note, beside the picture
-        assert card["type"] == "markdown"
-        assert card["grid_options"]["columns"] == total - picture_columns
+    # Large screens: the wide diagram in a box of fixed height (grid rows),
+    # chosen by the window height, the legend below it.
+    for query, rows in large:
+        cards = groups[query]
+        picture = cards[0]
+        assert picture["entity"] == WIDE_ENTITY
+        assert "aspect_ratio" not in picture  # the height comes from the rows
+        assert picture["grid_options"] == {"columns": "full", "rows": rows}
+        assert all(c["grid_options"]["columns"] == "full" for c in cards[1:])
+    row_counts = [rows for _query, rows in large]
+    assert row_counts == sorted(set(row_counts))  # taller windows get taller boxes
 
 
-def test_screen_classes_cover_every_width_exactly_once() -> None:
-    phone, large = dashboard.PHONE_MAX_WIDTH_PX, dashboard.LARGE_MIN_WIDTH_PX
-    assert f"max-width: {phone}px" in dashboard.PHONE_QUERY
-    assert f"min-width: {phone + 1}px" in dashboard.MEDIUM_QUERY
-    assert f"max-width: {large - 1}px" in dashboard.MEDIUM_QUERY
-    assert f"min-width: {large}px" in dashboard.LARGE_QUERY
-    for width in range(200, 4000):
-        classes = [width <= phone, phone < width < large, width >= large]
-        assert sum(classes) == 1, width
+def matches(query: str, width: int, height: int) -> bool:
+    """Evaluate a media query made of min/max width/height conditions."""
+    for part in query.split(" and "):
+        found = re.fullmatch(r"\((min|max)-(width|height): (\d+)px\)", part)
+        assert found, part
+        kind, dimension, value = found.groups()
+        actual = width if dimension == "width" else height
+        if kind == "min" and actual < int(value):
+            return False
+        if kind == "max" and actual > int(value):
+            return False
+    return True
+
+
+def test_screen_classes_cover_every_window_size_exactly_once() -> None:
+    queries = list(variants(flow_section(build())))
+    edges_w = (200, 599, 600, 601, 1099, 1100, 1101, 4000)
+    edges_h = (300, 599, 600, 640, 641, 700, 701, 780, 781, 2500)
+    sizes = {(w, h) for w in edges_w for h in edges_h}
+    sizes |= {(w, h) for w in range(200, 3000, 37) for h in range(300, 2200, 29)}
+    for width, height in sizes:
+        hits = [q for q in queries if matches(q, width, height)]
+        assert len(hits) == 1, (width, height, hits)
+
+
+def test_the_diagram_box_fits_the_window_of_every_height_class() -> None:
+    """The measured geometry: the whole diagram box must end inside the window,
+    for the smallest window height of each class."""
+    smallest = dashboard.MIN_WINDOW_HEIGHT_PX
+    for (largest, rows), (_query, same_rows) in zip(
+        dashboard.HEIGHT_CLASSES, dashboard.large_screen_queries(), strict=True
+    ):
+        assert rows == same_rows
+        box = rows * dashboard.GRID_ROW_PX - dashboard.GRID_GAP_PX
+        assert dashboard.TOP_OFFSET_PX + box <= smallest, (largest, rows)
+        if largest is not None:
+            smallest = largest + 1
 
 
 def test_card_widths_fit_their_section_grid() -> None:
@@ -289,12 +321,12 @@ def test_phones_get_the_portrait_diagram_and_the_others_the_landscape() -> None:
     assert {c["entity"] for c in pictures} == {WIDE_ENTITY, PHONE_ENTITY}
     for card in pictures:
         assert card["visibility"][0]["condition"] == "screen"
-        expected = (
-            dashboard.FLOW_ASPECT_RATIO_PORTRAIT
-            if card["entity"] == PHONE_ENTITY
-            else dashboard.FLOW_ASPECT_RATIO
-        )
-        assert card["aspect_ratio"] == expected
+        if card["entity"] == PHONE_ENTITY:
+            assert card["aspect_ratio"] == dashboard.FLOW_ASPECT_RATIO_PORTRAIT
+        else:  # fixed ratio, or the height of grid rows on large screens
+            assert card.get("aspect_ratio", dashboard.FLOW_ASPECT_RATIO) == (
+                dashboard.FLOW_ASPECT_RATIO
+            )
 
 
 def test_without_the_phone_entity_the_wide_diagram_is_always_shown() -> None:

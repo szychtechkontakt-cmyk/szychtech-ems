@@ -42,12 +42,28 @@ MEDIUM_QUERY: Final = (
     f"(min-width: {PHONE_MAX_WIDTH_PX + 1}px) and "
     f"(max-width: {LARGE_MIN_WIDTH_PX - 1}px)"
 )
-LARGE_QUERY: Final = f"(min-width: {LARGE_MIN_WIDTH_PX}px)"
 # The flow section spans this many view columns; its inner grid has 12 units per
 # column. On large screens the wide diagram takes this share of the section
 # and the legend the rest, beside it.
 FLOW_SECTION_SPAN: Final = 3
-LARGE_PICTURE_SHARE: Final = 2 / 3
+# On large screens the wide diagram sits in a box of fixed height (grid rows of
+# the sections view), chosen by the height of the window, and the picture
+# scales to fit it. This is independent of how many columns the view has, so
+# the whole diagram fits the screen without scrolling. Measured in a browser:
+# a row plus its gap takes GRID_ROW_PX minus a gap of 8, and the diagram box
+# starts TOP_OFFSET_PX below the top of the window (toolbar, section padding
+# and heading). Windows lower than MIN_WINDOW_HEIGHT_PX are not supported.
+# Pairs of (largest window height of the class in px or None, grid rows).
+GRID_ROW_PX: Final = 64
+GRID_GAP_PX: Final = 8
+TOP_OFFSET_PX: Final = 115
+MIN_WINDOW_HEIGHT_PX: Final = 600
+HEIGHT_CLASSES: Final[tuple[tuple[int | None, int], ...]] = (
+    (640, 7),
+    (700, 8),
+    (780, 9),
+    (None, 10),
+)
 
 # Option names, kept in sync with const.py by tests/unit/test_dashboard.py.
 OPT_BATTERY_CAPACITY: Final = "battery_capacity_kwh"
@@ -535,21 +551,23 @@ def _tile(
 
 def flow_card(
     entity: str,
-    aspect_ratio: str = FLOW_ASPECT_RATIO,
+    aspect_ratio: str | None = FLOW_ASPECT_RATIO,
     media_query: str | None = None,
 ) -> dict[str, Any]:
     """The energy flow picture: the integration's image entity, uncropped,
-    optionally shown only on screens matching ``media_query``."""
+    optionally shown only on screens matching ``media_query``. Without an
+    aspect ratio the card takes the height of its grid rows."""
     card: dict[str, Any] = {
         "type": "picture-entity",
         "entity": entity,
         "show_name": False,
         "show_state": False,
         "fit_mode": "contain",
-        "aspect_ratio": aspect_ratio,
         "tap_action": {"action": "none"},
         "hold_action": {"action": "none"},
     }
+    if aspect_ratio is not None:
+        card["aspect_ratio"] = aspect_ratio
     if media_query:
         card["visibility"] = [{"condition": "screen", "media_query": media_query}]
     return card
@@ -565,12 +583,12 @@ def _shown_on(card: dict[str, Any], media_query: str) -> dict[str, Any]:
 def flow_block(
     e: Mapping[str, str], t: Mapping[str, str], simulation: bool
 ) -> list[dict[str, Any]]:
-    """The diagram with its legend, laid out for the screen class.
+    """The diagram with its legend below, laid out for the screen class.
 
-    Three variants share the section; the visibility conditions leave exactly
-    one on screen: tall diagram for phones, wide diagram with the legend below
-    on medium screens, and a smaller wide diagram with the legend beside it on
-    large screens (so the whole picture fits without scrolling).
+    Several variants share the section; the visibility conditions leave exactly
+    one on screen: the tall diagram for phones, the wide diagram at full width
+    on medium screens, and on large screens the wide diagram in a box of fixed
+    height chosen by the window height, so that all of it fits the screen.
     """
     texts = [{"type": "markdown", "content": t["legend"]}]
     if simulation:
@@ -580,27 +598,39 @@ def flow_block(
         return [_full(flow_card(e["flow_diagram"])), *(_full(c) for c in texts)]
 
     def variant(
-        picture: dict[str, Any], picture_columns: int | None, query: str
+        picture: dict[str, Any], rows: int | None, query: str
     ) -> list[dict[str, Any]]:
-        if picture_columns is None:
-            cards = [_full(picture), *(_full(c) for c in texts)]
+        if rows is None:
+            first = _full(picture)
         else:
-            side = COLUMNS_PER_SPAN * FLOW_SECTION_SPAN - picture_columns
-            cards = [_cols(picture, picture_columns), *(_cols(c, side) for c in texts)]
-        return [_shown_on(card, query) for card in cards]
+            first = {**picture, "grid_options": {"columns": "full", "rows": rows}}
+        return [_shown_on(card, query) for card in (first, *(_full(c) for c in texts))]
 
-    wide = flow_card(e["flow_diagram"])
     tall = flow_card(e["flow_diagram_portrait"], FLOW_ASPECT_RATIO_PORTRAIT)
-    return [
+    medium = flow_card(e["flow_diagram"])
+    sized = flow_card(e["flow_diagram"], aspect_ratio=None)
+    cards = [
         *variant(tall, None, PHONE_QUERY),
-        *variant(wide, None, MEDIUM_QUERY),
-        *variant(wide, large_picture_columns(), LARGE_QUERY),
+        *variant(medium, None, MEDIUM_QUERY),
     ]
+    for query, rows in large_screen_queries():
+        cards += variant(sized, rows, query)
+    return cards
 
 
-def large_picture_columns() -> int:
-    """Grid units of the wide diagram on large screens (of the section's total)."""
-    return round(COLUMNS_PER_SPAN * FLOW_SECTION_SPAN * LARGE_PICTURE_SHARE)
+def large_screen_queries() -> list[tuple[str, int]]:
+    """Media query and grid rows of each window height class on large screens."""
+    result: list[tuple[str, int]] = []
+    smallest: int | None = None
+    for largest, rows in HEIGHT_CLASSES:
+        parts = [f"(min-width: {LARGE_MIN_WIDTH_PX}px)"]
+        if smallest is not None:
+            parts.append(f"(min-height: {smallest + 1}px)")
+        if largest is not None:
+            parts.append(f"(max-height: {largest}px)")
+        result.append((" and ".join(parts), rows))
+        smallest = largest
+    return result
 
 
 KPI_TILES: Final = (

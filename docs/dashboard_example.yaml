@@ -23,11 +23,11 @@ views:
             show_name: false
             show_state: false
             fit_mode: contain
+            tap_action:
+              action: none
+            hold_action:
+              action: none
             aspect_ratio: "600:1000"
-            tap_action:
-              action: none
-            hold_action:
-              action: none
             grid_options:
               columns: full
             visibility:
@@ -52,11 +52,11 @@ views:
             show_name: false
             show_state: false
             fit_mode: contain
-            aspect_ratio: "1000:700"
             tap_action:
               action: none
             hold_action:
               action: none
+            aspect_ratio: "1000:700"
             grid_options:
               columns: full
             visibility:
@@ -81,30 +81,117 @@ views:
             show_name: false
             show_state: false
             fit_mode: contain
-            aspect_ratio: "1000:700"
             tap_action:
               action: none
             hold_action:
               action: none
             grid_options:
-              columns: 24
+              columns: full
+              rows: 7
             visibility:
               - condition: screen
-                media_query: "(min-width: 1100px)"
+                media_query: "(min-width: 1100px) and (max-height: 640px)"
           - type: markdown
             content: "Grubość wstęgi odpowiada mocy, a cząsteczki płyną od źródła do odbiorcy. **Autonomia domu** to część zużycia pokryta bez poboru z sieci, **autokonsumpcja PV** to część produkcji wykorzystana na miejscu."
             grid_options:
-              columns: 12
+              columns: full
             visibility:
               - condition: screen
-                media_query: "(min-width: 1100px)"
+                media_query: "(min-width: 1100px) and (max-height: 640px)"
           - type: markdown
             content: "Wszystkie wartości są symulowane: system działa bez sprzętu."
             grid_options:
-              columns: 12
+              columns: full
             visibility:
               - condition: screen
-                media_query: "(min-width: 1100px)"
+                media_query: "(min-width: 1100px) and (max-height: 640px)"
+          - type: picture-entity
+            entity: image.dom_energy_flow_diagram
+            show_name: false
+            show_state: false
+            fit_mode: contain
+            tap_action:
+              action: none
+            hold_action:
+              action: none
+            grid_options:
+              columns: full
+              rows: 8
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 1100px) and (min-height: 641px) and (max-height: 700px)"
+          - type: markdown
+            content: "Grubość wstęgi odpowiada mocy, a cząsteczki płyną od źródła do odbiorcy. **Autonomia domu** to część zużycia pokryta bez poboru z sieci, **autokonsumpcja PV** to część produkcji wykorzystana na miejscu."
+            grid_options:
+              columns: full
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 1100px) and (min-height: 641px) and (max-height: 700px)"
+          - type: markdown
+            content: "Wszystkie wartości są symulowane: system działa bez sprzętu."
+            grid_options:
+              columns: full
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 1100px) and (min-height: 641px) and (max-height: 700px)"
+          - type: picture-entity
+            entity: image.dom_energy_flow_diagram
+            show_name: false
+            show_state: false
+            fit_mode: contain
+            tap_action:
+              action: none
+            hold_action:
+              action: none
+            grid_options:
+              columns: full
+              rows: 9
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 1100px) and (min-height: 701px) and (max-height: 780px)"
+          - type: markdown
+            content: "Grubość wstęgi odpowiada mocy, a cząsteczki płyną od źródła do odbiorcy. **Autonomia domu** to część zużycia pokryta bez poboru z sieci, **autokonsumpcja PV** to część produkcji wykorzystana na miejscu."
+            grid_options:
+              columns: full
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 1100px) and (min-height: 701px) and (max-height: 780px)"
+          - type: markdown
+            content: "Wszystkie wartości są symulowane: system działa bez sprzętu."
+            grid_options:
+              columns: full
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 1100px) and (min-height: 701px) and (max-height: 780px)"
+          - type: picture-entity
+            entity: image.dom_energy_flow_diagram
+            show_name: false
+            show_state: false
+            fit_mode: contain
+            tap_action:
+              action: none
+            hold_action:
+              action: none
+            grid_options:
+              columns: full
+              rows: 10
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 1100px) and (min-height: 781px)"
+          - type: markdown
+            content: "Grubość wstęgi odpowiada mocy, a cząsteczki płyną od źródła do odbiorcy. **Autonomia domu** to część zużycia pokryta bez poboru z sieci, **autokonsumpcja PV** to część produkcji wykorzystana na miejscu."
+            grid_options:
+              columns: full
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 1100px) and (min-height: 781px)"
+          - type: markdown
+            content: "Wszystkie wartości są symulowane: system działa bez sprzętu."
+            grid_options:
+              columns: full
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 1100px) and (min-height: 781px)"
       - type: grid
         column_span: 1
         cards:
