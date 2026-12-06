@@ -237,14 +237,14 @@ def test_each_screen_class_gets_exactly_one_variant_of_the_diagram() -> None:
     # whole picture fits the screen without scrolling.
     large = groups[dashboard.LARGE_QUERY]
     assert large[0]["entity"] == WIDE_ENTITY
+    # The section spans 3 view columns of 12 grid units: 36 units in all.
+    total = dashboard.COLUMNS_PER_SPAN * flow_section(build())["column_span"]
     picture_columns = large[0]["grid_options"]["columns"]
-    assert picture_columns == dashboard.LARGE_PICTURE_COLUMNS
-    assert picture_columns < dashboard.COLUMNS_PER_SPAN
-    for card in large[1:]:  # legend and note
+    assert picture_columns == 24  # two thirds of the section
+    assert picture_columns / total == pytest.approx(2 / 3)
+    for card in large[1:]:  # legend and note, beside the picture
         assert card["type"] == "markdown"
-        assert card["grid_options"]["columns"] == (
-            dashboard.COLUMNS_PER_SPAN - picture_columns
-        )
+        assert card["grid_options"]["columns"] == total - picture_columns
 
 
 def test_screen_classes_cover_every_width_exactly_once() -> None:

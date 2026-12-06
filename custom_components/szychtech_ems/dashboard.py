@@ -43,8 +43,11 @@ MEDIUM_QUERY: Final = (
     f"(max-width: {LARGE_MIN_WIDTH_PX - 1}px)"
 )
 LARGE_QUERY: Final = f"(min-width: {LARGE_MIN_WIDTH_PX}px)"
-# Columns (of 12) of the wide diagram on large screens; the legend gets the rest.
-LARGE_PICTURE_COLUMNS: Final = 8
+# The flow section spans this many view columns; its inner grid has 12 units per
+# column. On large screens the wide diagram takes this share of the section
+# and the legend the rest, beside it.
+FLOW_SECTION_SPAN: Final = 3
+LARGE_PICTURE_SHARE: Final = 2 / 3
 
 # Option names, kept in sync with const.py by tests/unit/test_dashboard.py.
 OPT_BATTERY_CAPACITY: Final = "battery_capacity_kwh"
@@ -593,8 +596,13 @@ def flow_block(
     return [
         *variant(tall, None, PHONE_QUERY),
         *variant(wide, None, MEDIUM_QUERY),
-        *variant(wide, LARGE_PICTURE_COLUMNS, LARGE_QUERY),
+        *variant(wide, large_picture_columns(), LARGE_QUERY),
     ]
+
+
+def large_picture_columns() -> int:
+    """Grid units of the wide diagram on large screens (of the section's total)."""
+    return round(COLUMNS_PER_SPAN * FLOW_SECTION_SPAN * LARGE_PICTURE_SHARE)
 
 
 KPI_TILES: Final = (
@@ -664,7 +672,9 @@ def build_dashboard(
             _heading(t["flow"], "mdi:transmission-tower"),
             *flow_block(e, t, simulation),
         ]
-        sections.append({"type": "grid", "column_span": 3, "cards": flow_cards})
+        sections.append(
+            {"type": "grid", "column_span": FLOW_SECTION_SPAN, "cards": flow_cards}
+        )
 
     # Key values with 24 hour trend lines, in a narrow column beside it.
     now_cards: list[dict[str, Any]] = [
