@@ -434,6 +434,11 @@ def test_reserve_card_says_why_the_reserve_is_not_enforced(
     assert "poniżej rezerwy" in text
 
 
+def test_a_real_installation_never_mentions_the_simulation() -> None:
+    text = json.dumps(build(simulation=False, language="en", **ENTITIES))
+    assert "simulation" not in text
+
+
 def test_settings_have_descriptive_names() -> None:
     entities_card = next(c for c in all_cards(build()) if c["type"] == "entities")
     names = [row["name"] for row in entities_card["entities"]]

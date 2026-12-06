@@ -168,6 +168,9 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
             expensive_price=DEFAULT_EXPENSIVE_PRICE,
         )
         self._update_count = 0
+        # True once the saved settings are restored: nothing is logged or
+        # alerted from the plan computed with the defaults.
+        self.ready = False
         # Market prices (RCE). The feed is off until the user switches it on:
         # it is the only thing that talks to the internet.
         self.rce_enabled = False
@@ -506,8 +509,12 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
             energy_wh=dict(self.energy.totals),
             data_issues=data_issues,
         )
-        # The recommendation log and the alerts.
+        if self.ready:
+            self.publish_events(data)
+        return data
+
+    def publish_events(self, data: EmsData) -> None:
+        """The recommendation log and the alerts."""
         language = self.hass.config.language
         self.alerts.log_recommendation(data, language)
         self.alerts.process(data, self.alert_settings, data.last_update, language)
-        return data

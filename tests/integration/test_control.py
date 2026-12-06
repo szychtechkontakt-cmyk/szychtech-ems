@@ -3,6 +3,9 @@ and the simulated control that steers only the virtual installation."""
 
 from __future__ import annotations
 
+import dataclasses
+from datetime import timedelta
+
 import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import ATTR_ENTITY_ID, CONF_NAME
@@ -10,6 +13,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
+    async_capture_events,
     mock_restore_cache,
 )
 
@@ -20,6 +24,7 @@ from custom_components.szychtech_ems.const import (
 )
 from custom_components.szychtech_ems.engine.adapters import CommandKind
 from custom_components.szychtech_ems.engine.control import ControlMode
+from custom_components.szychtech_ems.engine.optimizer import Strategy
 
 MODE = "select.dom_control_mode"
 STOP = "switch.dom_stop_ems"
@@ -213,3 +218,46 @@ async def test_unknown_restored_values_fall_back_to_safe_defaults(
     await _setup(hass, freezer)
     assert _state(hass, MODE).state == "monitoring"
     assert _state(hass, STOP).state == "off"
+
+
+# --- battery reserve -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("mode", "kept"), [("simulated_control", True), ("monitoring", False)]
+)
+async def test_the_reserve_holds_only_under_simulated_control(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, mode: str, kept: bool
+) -> None:
+    entry = await _setup(hass, freezer)
+    coordinator = entry.runtime_data
+    coordinator.preferences = dataclasses.replace(
+        coordinator.preferences, strategy=Strategy.RESERVE, reserve_soc_pct=48.0
+    )
+    await _select_mode(hass, mode)
+    await coordinator.async_refresh()
+    assert coordinator.simulator is not None
+
+    lowest = 100.0
+    for _ in range(48):  # four night hours
+        freezer.tick(timedelta(minutes=5))
+        await coordinator.async_refresh()
+        soc = coordinator.simulator.soc_pct
+        assert soc is not None
+        lowest = min(lowest, soc)
+
+    # One update interval of discharge may overshoot by a little.
+    assert (lowest >= 47.0) is kept, lowest
+
+
+async def test_the_log_starts_with_the_restored_settings(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    events = async_capture_events(hass, "szychtech_ems_recommendation")
+    mock_restore_cache(hass, [State("select.dom_strategy", "reserve")])
+    entry = await _setup(hass, freezer)
+
+    plan = entry.runtime_data.data.plan
+    assert plan is not None
+    assert plan.strategy is Strategy.RESERVE
+    assert len(events) == 1  # nothing computed with the default strategy

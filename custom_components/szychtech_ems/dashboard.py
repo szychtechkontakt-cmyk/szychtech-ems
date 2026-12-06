@@ -527,13 +527,16 @@ def reserve_status(
                 f"not is_state('{e['control_mode']}', 'simulated_control')",
                 "reserve_why_mode",
             )
+    # Without the simulation there is always a reason, so no "enforced" text.
+    enforced = (
+        f'{{% else %}}<ha-alert alert-type="success">{t["reserve_on"]}</ha-alert>'
+        if simulation
+        else ""
+    )
     lines.append(
         "{% if why %}"
         f'<ha-alert alert-type="warning" title="{t["reserve_off"]}">'
-        "{{ why | join(' ') }}</ha-alert>"
-        "{% else %}"
-        f'<ha-alert alert-type="success">{t["reserve_on"]}</ha-alert>'
-        "{% endif %}"
+        f"{{{{ why | join(' ') }}}}</ha-alert>{enforced}{{% endif %}}"
     )
     if "battery_soc" in e:
         lines.append(

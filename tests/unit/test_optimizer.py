@@ -310,3 +310,31 @@ def test_unknown_language_falls_back_to_english() -> None:
     assert explain(ReasonCode.CHARGE_FROM_PV_SURPLUS, params, "pl-PL").startswith(
         "Ładowanie"
     )
+
+
+@given(
+    strategy=st.sampled_from([Strategy.RESERVE, Strategy.BALANCED, Strategy.MARKET]),
+    reserve=st.floats(min_value=10, max_value=90),
+    below=st.floats(min_value=0, max_value=1),
+    pv=st.floats(min_value=0, max_value=8000),
+    load=st.floats(min_value=0, max_value=8000),
+    ev=st.floats(min_value=0, max_value=11000),
+    price=st.floats(min_value=0, max_value=3),
+)
+def test_at_or_below_the_reserve_nothing_discharges(
+    strategy: Strategy,
+    reserve: float,
+    below: float,
+    pv: float,
+    load: float,
+    ev: float,
+    price: float,
+) -> None:
+    p = plan(
+        snapshot(pv=pv, load=load, ev=ev, soc=reserve * below, price=price),
+        strategy,
+        reserve_soc_pct=reserve,
+        **COST,
+    )
+    assert p.battery_setpoint_w is not None
+    assert p.battery_setpoint_w >= 0

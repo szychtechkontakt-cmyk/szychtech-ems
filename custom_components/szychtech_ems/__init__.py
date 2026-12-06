@@ -119,19 +119,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: SzychEmsConfigEntry) -> 
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
 
+    defaults = (coordinator.preferences, coordinator.price_model)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     # The first refresh above ran in the safe default state (monitoring, not
-    # stopped). The mode and the stop switch restore their saved state while
-    # the platforms are set up; only now, with everything restored, are the
-    # state shown and commands processed, so a stopped EMS never sends one
-    # command on its way up. Nothing to do if the defaults were kept.
+    # stopped). The mode, the stop switch and the settings restore their saved
+    # state while the platforms are set up; only now, with everything restored,
+    # are the state shown, commands processed and events logged, so a stopped
+    # EMS never sends one command on its way up.
     restored = (
         coordinator.gate.mode is not ControlMode.MONITORING
         or coordinator.gate.stopped
         or coordinator.rce_enabled
+        or (coordinator.preferences, coordinator.price_model) != defaults
     )
+    coordinator.ready = True
     if restored:
         await coordinator.async_refresh()
+    else:
+        coordinator.publish_events(coordinator.data)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
 

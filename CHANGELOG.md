@@ -11,6 +11,11 @@ wersjonowanie zgodne z [SemVer](https://semver.org/lang/pl/).
   Wcześniej domyślny próg "droga" był wyższy niż cena drogiej strefy i magazyn
   w strategii kosztowej nigdy się nie rozładowywał.
 
+### Naprawione
+
+- Po restarcie dziennik i alerty nie zawierają już rekomendacji policzonej z
+  domyślnych ustawień, zanim wróciły zapisane.
+
 ### Dodane
 
 - Opisy działania strategii na pulpicie.
