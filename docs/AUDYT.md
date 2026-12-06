@@ -25,8 +25,8 @@ Home Assistant, pulpit, testy, dokumentacja, pakiet HACS i licencja.
 | Sensory i encje | poprawne | tłumaczenia pl i en kontrolowane testami, brak encji bez tłumaczenia stanów, atrybut `simulated` na wartościach wirtualnych |
 | Typowanie | czyste | `mypy` strict dla silnika i testów, `mypy` integracji względem prawdziwego HA w CI |
 | Obsługa wyjątków | poprawna | szerokie `except Exception` występują tylko w adapterach Modbus i MQTT i celowo zamieniają każdą awarię transportu na `AdapterError`; anulowanie zadania nie jest połykane |
-| Testy jednostkowe | przechodzą | 441 testów (Windows i Linux, Python 3.13), pokrycie silnika około 97 % (1700 instrukcji, 58 niepokrytych) |
-| Testy integracyjne | przechodzą | 81 testów z prawdziwym Home Assistant 2026.10.4 w CI, w tym tryby sterowania, zatrzymanie, przywracanie po restarcie i wyładowanie integracji |
+| Testy jednostkowe | przechodzą | 499 testów (Windows i Linux, Python 3.13), pokrycie silnika około 97 % (pomiar sprzed dodania prognozy i stref taryfowych) |
+| Testy integracyjne | przechodzą | 97 testów z prawdziwym Home Assistant 2026.10.4 w CI, w tym tryby sterowania, zatrzymanie, przywracanie po restarcie i wyładowanie integracji |
 | Bezpieczeństwo sterowania | spełnione w zakresie wersji | patrz niżej |
 | Dokumentacja | kompletna | instalacja, konfiguracja, sterowanie, przykłady, architektura, lista zmian, polityka bezpieczeństwa, zasady współpracy; przykładowy kod z dokumentacji jest wykonywany w testach, a odnośniki sprawdzane |
 | Instalacja przez HACS | gotowa do sprawdzenia | repozytorium publiczne, `hacs.json`, tematy repozytorium, ikony marki w `brand/`; instalacja z prawdziwego HACS nie była jeszcze wykonana |
@@ -134,19 +134,24 @@ dokumentacji.
 - **Instalacja z HACS.** Nie wykonano jej na prawdziwym HACS. Walidacja
   automatyczna przechodzi, ale pierwsza instalacja z HACS wymaga potwierdzenia.
 - **Test długotrwały.** Nie wykonano wielodniowego testu stabilności.
-- **Prognozy.** Optymalizator nie używa prognozy produkcji PV (pogody). Ceny
+- **Prognozy.** Prognoza PV pochodzi z czujników użytkownika (np. Forecast.Solar) albo z uproszczonego modelu w symulacji, a jej jakość nie była sprawdzana na prawdziwych danych. Ceny
   rynkowe są używane tylko po włączeniu RCE.
 - **Ocena jakości HA.** Nie przeprowadzono formalnej oceny wg skali jakości
   Home Assistant (`quality_scale`).
-- **Wydanie.** Nie utworzono jeszcze wydania ani tagu w GitHub. Wersja w
-  manifeście to 0.1.0, a lista zmian oznacza ją jako "w przygotowaniu".
+- **Wydanie.** Wydanie 0.1.0 jest publikowane jako wersja wstępna (pre-release)
+  w GitHub. Wersja w manifeście to 0.1.0.
+- **Nowe funkcje bez próby na prawdziwej instalacji.** Prognoza PV, strefy
+  taryfowe (G12, G12w), koszt zużycia baterii, ładowanie samochodu według
+  ceny, alerty z dziennikiem w Logbooku oraz liczniki energii dla panelu
+  Energia mają testy jednostkowe i integracyjne, ale nie były sprawdzane na
+  prawdziwych czujnikach. Plan próby opisuje `docs/PILOT.md`.
 - **Testy integracyjne lokalnie.** Działają tylko na Linuksie lub w WSL.
 
 ## Ocena gotowości do publikacji
 
 **Wersja 0.1.0 nadaje się do publikacji jako wersja wstępna (beta) w
 repozytorium niestandardowym HACS**, w trybach monitorowania, rekomendacji i
-sterowania na symulacji. Ostatni przebieg CI (commit `16d2008`) jest zielony:
+sterowania na symulacji. Ostatni przebieg CI (commit `ce8e62b`) jest zielony:
 testy jednostkowe na Windows i Linuksie, testy integracyjne z Home Assistant
 2026.10.4, `hassfest` i walidacja HACS bez wyłączonego sprawdzania ikon marki.
 

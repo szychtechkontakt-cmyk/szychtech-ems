@@ -3,7 +3,7 @@
 Format wzorowany na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/),
 wersjonowanie zgodne z [SemVer](https://semver.org/lang/pl/).
 
-## [0.1.0] - w przygotowaniu
+## [0.1.0] - 2026-12-06
 
 Pierwsze wydanie. Tryb monitorowania, rekomendacji i sterowania na symulacji.
 **Nic nie jest wysyłane do prawdziwych urządzeń.**
