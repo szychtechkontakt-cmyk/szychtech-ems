@@ -117,6 +117,14 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "recommendation": "Rekomendacja EMS",
         "no_recommendation": "Brak rekomendacji.",
         "strategy": "Strategia",
+        "strategies_title": "Jak działają strategie",
+        "strategies_hint": (
+            "Strategię wybierasz w karcie rekomendacji. Każda tylko **zaleca**, "
+            "co zrobić z magazynem i samochodem. Niezależnie od strategii EMS "
+            "pilnuje limitów baterii i przyłącza, a opcja **Ładuj samochód tylko "
+            "gdy tanio** (przy włączonym RCE) może zalecić przerwę w ładowaniu."
+        ),
+        "strategy_selected": "Wybrana teraz",
         "control_state": "Stan sterowania",
         "control_mode": "Tryb sterowania",
         "manual_stop": "Zatrzymaj EMS",
@@ -221,6 +229,14 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "recommendation": "EMS recommendation",
         "no_recommendation": "No recommendation.",
         "strategy": "Strategy",
+        "strategies_title": "How the strategies work",
+        "strategies_hint": (
+            "Choose the strategy in the recommendation card. Each one only "
+            "**recommends** what to do with the storage and the car. Whatever the "
+            "strategy, the EMS respects battery and grid limits, and **Charge the "
+            "car only when cheap** (with RCE on) may recommend a charging pause."
+        ),
+        "strategy_selected": "Selected now",
         "control_state": "Control state",
         "control_mode": "Control mode",
         "manual_stop": "Stop EMS",
@@ -298,6 +314,150 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "simulated_note": "All values are simulated: the system runs without hardware.",
     },
 }
+
+
+# How each strategy decides, in the order of the select entity. The texts follow
+# engine/optimizer.py and engine/market.py: change them together.
+STRATEGY_TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
+    "pl": {
+        "self_consumption": (
+            "Maksymalna autokonsumpcja",
+            "Cel: zużyć jak najwięcej własnego prądu. Ceny nie mają znaczenia.\n\n"
+            "- Nadwyżka z PV ładuje magazyn, a gdy jest pełny, idzie do sieci.\n"
+            "- Gdy PV nie wystarcza, magazyn zasila dom i samochód.\n"
+            "- Rozładowanie do minimalnego poziomu z konfiguracji (rezerwa "
+            "tu nie działa).",
+        ),
+        "cost": (
+            "Minimalizacja kosztów",
+            "Cel: kupować tanio, a magazyn zużywać, gdy prąd jest drogi.\n\n"
+            "- Cena nie wyższa niż próg **tania**: ładuj magazyn z sieci.\n"
+            "- Cena nie niższa niż próg **droga**: magazyn zasila dom.\n"
+            "- Cena pomiędzy i brakuje PV: magazyn czeka na drogie godziny.\n"
+            "- Nadwyżka PV poza tanimi godzinami ładuje magazyn.\n"
+            "- Rezerwa tu nie działa.\n\n"
+            "**Uwaga:** próg **droga** musi być nie wyższy niż Twoja cena w "
+            "drogich godzinach, inaczej magazyn tylko czeka.",
+        ),
+        "ev_priority": (
+            "Priorytet ładowania EV",
+            "Cel: nadwyżka słońca idzie najpierw do samochodu.\n\n"
+            "- PV zasila dom, potem samochód, a dopiero reszta ładuje magazyn.\n"
+            "- Magazyn zasila tylko dom, nigdy samochód.\n"
+            "- Ceny nie mają znaczenia.",
+        ),
+        "reserve": (
+            "Ochrona rezerwy baterii",
+            "Cel: mieć zapas na przerwę w dostawie prądu.\n\n"
+            "- Działa jak autokonsumpcja.\n"
+            "- Magazyn nie schodzi poniżej ustawionej **rezerwy** (domyślnie "
+            "30 %).\n"
+            "- Ceny nie mają znaczenia.",
+        ),
+        "balanced": (
+            "Tryb zrównoważony",
+            "Cel: oszczędzać i jednocześnie mieć zapas.\n\n"
+            "- Zasady jak w minimalizacji kosztów (progi **tania** i "
+            "**droga**).\n"
+            "- Magazyn nie schodzi poniżej **rezerwy**.",
+        ),
+        "market": (
+            "Ceny rynkowe (RCE)",
+            "Cel: sprzedawać drogo, kupować tanio. Wymaga włączonego **Używaj "
+            "cen RCE**, bez cen działa jak autokonsumpcja.\n\n"
+            "- Sprzedaż z magazynu, gdy cena jest bliska najlepszej z 24 godzin "
+            "i później da się go tanio uzupełnić.\n"
+            "- Nadwyżka PV: magazynuj, jeśli później będzie warta więcej, "
+            "inaczej sprzedaj teraz.\n"
+            "- Cena zero lub ujemna: ładuj zamiast oddawać.\n"
+            "- Ładowanie z sieci, gdy jest tanio i to się opłaci, chyba że "
+            "prognoza mówi, że słońce samo napełni magazyn.\n"
+            "- Brakuje PV, a będzie dużo drożej: magazyn czeka.\n"
+            "- Uwzględnia sprawność, **minimalną różnicę cen**, koszt zużycia "
+            "baterii i **rezerwę**.",
+        ),
+    },
+    "en": {
+        "self_consumption": (
+            "Maximise self-consumption",
+            "Goal: use as much of your own energy as possible. Prices do not "
+            "matter.\n\n"
+            "- PV surplus charges the storage, then goes to the grid.\n"
+            "- When PV is not enough, the storage supplies the house and car.\n"
+            "- Discharges down to the configured minimum (no reserve).",
+        ),
+        "cost": (
+            "Minimise cost",
+            "Goal: buy cheap and use the storage when energy is dear.\n\n"
+            "- Price at or below **cheap**: charge from the grid.\n"
+            "- Price at or above **expensive**: the storage supplies the house.\n"
+            "- In between with too little PV: the storage waits.\n"
+            "- PV surplus outside cheap hours charges the storage.\n"
+            "- No reserve.\n\n"
+            "**Note:** the **expensive** threshold must not exceed your dear "
+            "hour price, or the storage only waits.",
+        ),
+        "ev_priority": (
+            "EV charging priority",
+            "Goal: solar surplus goes to the car first.\n\n"
+            "- PV supplies the house, then the car, the rest the storage.\n"
+            "- The storage supplies the house only, never the car.\n"
+            "- Prices do not matter.",
+        ),
+        "reserve": (
+            "Protect the battery reserve",
+            "Goal: keep energy for a power cut.\n\n"
+            "- Works like self-consumption.\n"
+            "- Never discharges below the **reserve** (default 30 %).\n"
+            "- Prices do not matter.",
+        ),
+        "balanced": (
+            "Balanced",
+            "Goal: save money and keep a reserve.\n\n"
+            "- Rules of minimise cost (**cheap** and **expensive** thresholds).\n"
+            "- Never discharges below the **reserve**.",
+        ),
+        "market": (
+            "Market prices (RCE)",
+            "Goal: sell dear, buy cheap. Needs **Use RCE prices**; without "
+            "prices it works like self-consumption.\n\n"
+            "- Sells from the storage near the best price of 24 hours when it "
+            "can be refilled cheaply later.\n"
+            "- PV surplus: store it if worth more later, else sell now.\n"
+            "- Price zero or negative: charge instead of exporting.\n"
+            "- Charges from the grid when cheap and it pays off, unless the "
+            "forecast says the sun will fill the storage.\n"
+            "- Too little PV and much dearer hours ahead: the storage waits.\n"
+            "- Counts efficiency, **minimum spread**, battery wear and the "
+            "**reserve**.",
+        ),
+    },
+}
+
+
+def strategy_section(entity: str, language: str) -> dict[str, Any]:
+    """One card per strategy; the selected one is marked."""
+    t = TEXTS[language]
+    cards: list[dict[str, Any]] = [
+        _heading(t["strategies_title"], "mdi:strategy"),
+        _full({"type": "markdown", "content": t["strategies_hint"]}),
+    ]
+    for key, (name, description) in STRATEGY_TEXTS[language].items():
+        content = (
+            f"### {name}\n"
+            f"{{% if is_state('{entity}', '{key}') %}}"
+            f"**✅ {t['strategy_selected']}**"
+            "{% endif %}\n\n"
+            f"{description}"
+        )
+        cards.append(
+            {
+                "type": "markdown",
+                "content": content,
+                "grid_options": {"columns": 12},
+            }
+        )
+    return {"type": "grid", "column_span": 4, "cards": cards}
 
 
 # --- naming --------------------------------------------------------------------
@@ -1008,6 +1168,9 @@ def build_dashboard(
                     _full({"type": "entities", "title": t[title], "entities": entries})
                 )
         sections.append({"type": "grid", "column_span": 2, "cards": rce_cards})
+
+    if "strategy" in e:
+        sections.append(strategy_section(e["strategy"], language))
 
     # History: full width, two graphs side by side, legend with readable names.
     history_span = 4

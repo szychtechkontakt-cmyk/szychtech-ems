@@ -508,6 +508,41 @@ views:
         column_span: 4
         cards:
           - type: heading
+            heading: "Jak działają strategie"
+            heading_style: title
+            icon: mdi:strategy
+          - type: markdown
+            content: "Strategię wybierasz w karcie rekomendacji. Każda tylko **zaleca**, co zrobić z magazynem i samochodem. Niezależnie od strategii EMS pilnuje limitów baterii i przyłącza, a opcja **Ładuj samochód tylko gdy tanio** (przy włączonym RCE) może zalecić przerwę w ładowaniu."
+            grid_options:
+              columns: full
+          - type: markdown
+            content: "### Maksymalna autokonsumpcja\n{% if is_state('select.dom_strategy', 'self_consumption') %}**✅ Wybrana teraz**{% endif %}\n\nCel: zużyć jak najwięcej własnego prądu. Ceny nie mają znaczenia.\n\n- Nadwyżka z PV ładuje magazyn, a gdy jest pełny, idzie do sieci.\n- Gdy PV nie wystarcza, magazyn zasila dom i samochód.\n- Rozładowanie do minimalnego poziomu z konfiguracji (rezerwa tu nie działa)."
+            grid_options:
+              columns: 12
+          - type: markdown
+            content: "### Minimalizacja kosztów\n{% if is_state('select.dom_strategy', 'cost') %}**✅ Wybrana teraz**{% endif %}\n\nCel: kupować tanio, a magazyn zużywać, gdy prąd jest drogi.\n\n- Cena nie wyższa niż próg **tania**: ładuj magazyn z sieci.\n- Cena nie niższa niż próg **droga**: magazyn zasila dom.\n- Cena pomiędzy i brakuje PV: magazyn czeka na drogie godziny.\n- Nadwyżka PV poza tanimi godzinami ładuje magazyn.\n- Rezerwa tu nie działa.\n\n**Uwaga:** próg **droga** musi być nie wyższy niż Twoja cena w drogich godzinach, inaczej magazyn tylko czeka."
+            grid_options:
+              columns: 12
+          - type: markdown
+            content: "### Priorytet ładowania EV\n{% if is_state('select.dom_strategy', 'ev_priority') %}**✅ Wybrana teraz**{% endif %}\n\nCel: nadwyżka słońca idzie najpierw do samochodu.\n\n- PV zasila dom, potem samochód, a dopiero reszta ładuje magazyn.\n- Magazyn zasila tylko dom, nigdy samochód.\n- Ceny nie mają znaczenia."
+            grid_options:
+              columns: 12
+          - type: markdown
+            content: "### Ochrona rezerwy baterii\n{% if is_state('select.dom_strategy', 'reserve') %}**✅ Wybrana teraz**{% endif %}\n\nCel: mieć zapas na przerwę w dostawie prądu.\n\n- Działa jak autokonsumpcja.\n- Magazyn nie schodzi poniżej ustawionej **rezerwy** (domyślnie 30 %).\n- Ceny nie mają znaczenia."
+            grid_options:
+              columns: 12
+          - type: markdown
+            content: "### Tryb zrównoważony\n{% if is_state('select.dom_strategy', 'balanced') %}**✅ Wybrana teraz**{% endif %}\n\nCel: oszczędzać i jednocześnie mieć zapas.\n\n- Zasady jak w minimalizacji kosztów (progi **tania** i **droga**).\n- Magazyn nie schodzi poniżej **rezerwy**."
+            grid_options:
+              columns: 12
+          - type: markdown
+            content: "### Ceny rynkowe (RCE)\n{% if is_state('select.dom_strategy', 'market') %}**✅ Wybrana teraz**{% endif %}\n\nCel: sprzedawać drogo, kupować tanio. Wymaga włączonego **Używaj cen RCE**, bez cen działa jak autokonsumpcja.\n\n- Sprzedaż z magazynu, gdy cena jest bliska najlepszej z 24 godzin i później da się go tanio uzupełnić.\n- Nadwyżka PV: magazynuj, jeśli później będzie warta więcej, inaczej sprzedaj teraz.\n- Cena zero lub ujemna: ładuj zamiast oddawać.\n- Ładowanie z sieci, gdy jest tanio i to się opłaci, chyba że prognoza mówi, że słońce samo napełni magazyn.\n- Brakuje PV, a będzie dużo drożej: magazyn czeka.\n- Uwzględnia sprawność, **minimalną różnicę cen**, koszt zużycia baterii i **rezerwę**."
+            grid_options:
+              columns: 12
+      - type: grid
+        column_span: 4
+        cards:
+          - type: heading
             heading: "Historia z 24 godzin"
             heading_style: title
             icon: mdi:chart-line

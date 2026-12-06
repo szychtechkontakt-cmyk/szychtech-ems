@@ -85,7 +85,9 @@ Wybór i ustawienia znajdziesz na urządzeniu integracji.
 - **Maksymalna autokonsumpcja**: bateria pokrywa nadwyżki i niedobory domu,
   w granicach minimalnego i maksymalnego stanu naładowania.
 - **Minimalizacja kosztów**: ładowanie z sieci, gdy energia jest tania,
-  rozładowanie, gdy jest droga. Wymaga ceny energii z sieci: w trybie
+  rozładowanie, gdy jest droga, a pomiędzy progami magazyn czeka na drogie
+  godziny (próg "drogiej" nie może być wyższy niż Twoja cena w drogich
+  godzinach). Wymaga ceny energii z sieci: w trybie
   istniejących encji wskaż czujnik ceny, inaczej rekomendacją będzie
   informacja o braku danych.
 - **Priorytet ładowania EV**: nadwyżka z PV idzie najpierw do samochodu, a
@@ -99,8 +101,8 @@ Wybór i ustawienia znajdziesz na urządzeniu integracji.
 **Liczby** (zmiana działa od razu i jest zapamiętywana):
 
 - **Rezerwa baterii**: dolna granica rozładowania w strategiach *Ochrona
-  rezerwy* i *Zrównoważona* (domyślnie 30 %). Pozostałe strategie schodzą do
-  minimalnego stanu naładowania z konfiguracji.
+  rezerwy*, *Zrównoważona* i *Ceny rynkowe* (domyślnie 30 %). Pozostałe
+  strategie schodzą do minimalnego stanu naładowania z konfiguracji.
 - **Cena energii taniej**: przy cenie nie wyższej niż ta opłaca się ładować z
   sieci (domyślnie 0,60).
 - **Cena energii drogiej**: przy cenie nie niższej niż ta opłaca się
@@ -162,8 +164,8 @@ EMS działa jak przy autokonsumpcji i mówi o tym w uzasadnieniu.
 Dwie uwagi o ostrożności:
 
 - To model **uproszczony**: nie zna warunków rozliczeń (na przykład zasad
-  depozytu prosumenta) ani prognozy produkcji PV. Zalecenia sprzedaży z magazynu
-  i ładowania z sieci traktuj jako propozycję i sprawdź je na własnych
+  depozytu prosumenta), a prognozę PV uwzględnia tylko w przybliżeniu. Zalecenia
+  sprzedaży z magazynu i ładowania z sieci traktuj jako propozycję i sprawdź je na własnych
   rachunkach. Zwiększ minimalną różnicę cen, jeśli chcesz ostrożniej.
 - Jeżeli PSE nie odpowiada, EMS ponawia próbę po 5 minutach i do tego czasu
   używa ostatnich pobranych cen, dopóki obejmują bieżącą chwilę.

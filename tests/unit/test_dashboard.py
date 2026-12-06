@@ -14,6 +14,7 @@ import pytest
 import yaml
 
 import const
+from engine.optimizer import Strategy
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 INTEGRATION = REPO_ROOT / "custom_components" / "szychtech_ems"
@@ -377,6 +378,16 @@ def test_dashboard_explains_itself() -> None:
     assert "nie steruje" in text or "nic nie jest wysyłane" in text
     assert "Autonomia domu" in text  # the figures of the diagram are explained
     assert "autokonsumpcja PV" in text
+
+
+def test_every_strategy_is_described_and_the_selected_one_marked() -> None:
+    markdown = [c["content"] for c in all_cards(build()) if c["type"] == "markdown"]
+    for names in ("pl", "en"):
+        described = dashboard.STRATEGY_TEXTS[names]
+        assert list(described) == [s.value for s in Strategy]
+    for key, (name, _text) in dashboard.STRATEGY_TEXTS["pl"].items():
+        card = next(c for c in markdown if c.startswith(f"### {name}"))
+        assert f"'{key}') %}}" in card
 
 
 def test_settings_have_descriptive_names() -> None:
