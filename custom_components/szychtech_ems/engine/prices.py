@@ -252,6 +252,23 @@ class PriceModel:
         cheap = in_hours(parse_hours(self.zone_cheap_hours), local.hour)
         return self.zone_cheap_per_kwh if cheap else self.zone_dear_per_kwh
 
+    def zone_thresholds(
+        self, round_trip_efficiency: float
+    ) -> tuple[float | None, float] | None:
+        """Cheap and expensive thresholds of the cost rules under a zone tariff.
+
+        A zone tariff has only two prices, so they are the thresholds. The cheap
+        one is None when charging from the grid would not pay for the battery's
+        losses, its wear and the minimum spread. None for a flat tariff or two
+        equal prices: the user's own thresholds apply then.
+        """
+        cheap, dear = self.zone_cheap_per_kwh, self.zone_dear_per_kwh
+        if self.tariff_mode is TariffMode.FLAT or cheap >= dear:
+            return None
+        gain = dear * round_trip_efficiency - cheap
+        pays = gain >= self.min_spread_per_kwh + self.cycle_cost_per_kwh
+        return (cheap if pays else None), dear
+
     def fixed_price(self, base_per_kwh: float | None, local: datetime) -> float | None:
         """The fixed purchase price at ``local``: the tariff zone if one is set,
         otherwise the base price (configured or read from a sensor)."""

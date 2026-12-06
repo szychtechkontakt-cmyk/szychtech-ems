@@ -389,6 +389,24 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
         else:
             self.gate.resume()
 
+    def _effective_preferences(self, outlook: PriceOutlook | None) -> Preferences:
+        """The user's preferences, with the price thresholds taken from the
+        tariff zones when those set the purchase price."""
+        market_buy = (
+            outlook is not None and self.price_model.buy_mode is BuyMode.RCE_PLUS_MARKUP
+        )
+        if self.battery is None or market_buy:
+            return self.preferences
+        thresholds = self.price_model.zone_thresholds(
+            self.battery.charge_efficiency * self.battery.discharge_efficiency
+        )
+        if thresholds is None:
+            return self.preferences
+        cheap, expensive = thresholds
+        return dataclasses.replace(
+            self.preferences, cheap_price=cheap, expensive_price=expensive
+        )
+
     def _plan(
         self,
         snapshot: EnergySnapshot,
@@ -396,7 +414,9 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
         forecast: PvForecast | None = None,
     ) -> tuple[Plan, SafetyReport]:
         optimizer = Optimizer(
-            battery=self.battery, grid=self.grid, preferences=self.preferences
+            battery=self.battery,
+            grid=self.grid,
+            preferences=self._effective_preferences(outlook),
         )
         plan = optimizer.plan(
             snapshot,

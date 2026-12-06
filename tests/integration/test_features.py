@@ -202,6 +202,23 @@ async def test_the_tariff_zone_sets_the_import_price(
     assert price.value == pytest.approx(0.4)
 
 
+async def test_zone_prices_become_the_cost_thresholds(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    entry = await _sim(hass, freezer)
+    coordinator = entry.runtime_data
+    assert coordinator._effective_preferences(None).expensive_price == 1.2
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {ATTR_ENTITY_ID: "select.dom_tariff", "option": "two_zone"},
+        blocking=True,
+    )
+    effective = coordinator._effective_preferences(None)
+    assert (effective.cheap_price, effective.expensive_price) == (0.45, 0.95)
+    assert coordinator.preferences.expensive_price == 1.2  # the user's stays
+
+
 async def test_cheap_zone_hours_are_validated(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:

@@ -142,6 +142,11 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
             "przełącznik **Zatrzymaj EMS** blokuje każde sterowanie."
         ),
         "settings": "Ustawienia optymalizacji",
+        "settings_zone_note": (
+            "Przy taryfie strefowej progi **tania** i **droga** nie są używane: "
+            "EMS bierze ceny stref z karty **Taryfa i koszty** (chyba że cena "
+            "zakupu to RCE plus narzut)."
+        ),
         "s_reserve": "Rezerwa baterii: nie schodź poniżej",
         "s_cheap": "Energia tania: ładuj z sieci poniżej ceny",
         "s_expensive": "Energia droga: rozładowuj powyżej ceny",
@@ -254,6 +259,11 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
             "switch blocks all control."
         ),
         "settings": "Optimisation settings",
+        "settings_zone_note": (
+            "With a zone tariff the **cheap** and **expensive** thresholds are not "
+            "used: the EMS takes the zone prices from **Tariff and costs** (unless "
+            "the purchase price is RCE plus markup)."
+        ),
         "s_reserve": "Battery reserve: do not go below",
         "s_cheap": "Cheap energy: charge from the grid below the price",
         "s_expensive": "Expensive energy: discharge above the price",
@@ -336,8 +346,9 @@ STRATEGY_TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
             "- Cena pomiędzy i brakuje PV: magazyn czeka na drogie godziny.\n"
             "- Nadwyżka PV poza tanimi godzinami ładuje magazyn.\n"
             "- Rezerwa tu nie działa.\n\n"
-            "**Uwaga:** próg **droga** musi być nie wyższy niż Twoja cena w "
-            "drogich godzinach, inaczej magazyn tylko czeka.",
+            "**Taryfa strefowa:** progami są same ceny stref, nie musisz ich "
+            "ustawiać. Ładowanie z sieci tylko wtedy, gdy różnica stref pokrywa "
+            "straty i zużycie baterii.",
         ),
         "ev_priority": (
             "Priorytet ładowania EV",
@@ -394,8 +405,9 @@ STRATEGY_TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
             "- In between with too little PV: the storage waits.\n"
             "- PV surplus outside cheap hours charges the storage.\n"
             "- No reserve.\n\n"
-            "**Note:** the **expensive** threshold must not exceed your dear "
-            "hour price, or the storage only waits.",
+            "**Zone tariff:** the zone prices are the thresholds, nothing to set. "
+            "Charges from the grid only when the difference pays for losses and "
+            "battery wear.",
         ),
         "ev_priority": (
             "EV charging priority",
@@ -1063,6 +1075,10 @@ def build_dashboard(
                     {"type": "entities", "title": t["settings"], "entities": settings}
                 )
             )
+            if "tariff_mode" in e:
+                rec_cards.append(
+                    _full({"type": "markdown", "content": t["settings_zone_note"]})
+                )
         sections.append({"type": "grid", "column_span": 2, "cards": rec_cards})
 
     # Market prices (RCE): current prices, the switch, the best and worst hours.

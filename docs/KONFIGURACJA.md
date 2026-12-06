@@ -86,8 +86,10 @@ Wybór i ustawienia znajdziesz na urządzeniu integracji.
   w granicach minimalnego i maksymalnego stanu naładowania.
 - **Minimalizacja kosztów**: ładowanie z sieci, gdy energia jest tania,
   rozładowanie, gdy jest droga, a pomiędzy progami magazyn czeka na drogie
-  godziny (próg "drogiej" nie może być wyższy niż Twoja cena w drogich
-  godzinach). Wymaga ceny energii z sieci: w trybie
+  godziny. Przy taryfie strefowej progami są ceny stref (ładowanie z sieci
+  tylko wtedy, gdy ich różnica pokrywa straty, zużycie baterii i minimalną
+  różnicę cen); przy cenie zakupu *RCE plus narzut* obowiązują Twoje progi.
+  Wymaga ceny energii z sieci: w trybie
   istniejących encji wskaż czujnik ceny, inaczej rekomendacją będzie
   informacja o braku danych.
 - **Priorytet ładowania EV**: nadwyżka z PV idzie najpierw do samochodu, a

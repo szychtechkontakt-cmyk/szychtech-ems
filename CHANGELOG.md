@@ -3,6 +3,18 @@
 Format wzorowany na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/),
 wersjonowanie zgodne z [SemVer](https://semver.org/lang/pl/).
 
+## [Niewydane]
+
+### Zmienione
+
+- Przy taryfie strefowej progi "tania" i "droga" biorą się z cen stref.
+  Wcześniej domyślny próg "droga" był wyższy niż cena drogiej strefy i magazyn
+  w strategii kosztowej nigdy się nie rozładowywał.
+
+### Dodane
+
+- Opisy działania strategii na pulpicie.
+
 ## [0.1.0] - 2026-12-06
 
 Pierwsze wydanie. Tryb monitorowania, rekomendacji i sterowania na symulacji.

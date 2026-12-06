@@ -375,3 +375,24 @@ def test_cycle_cost_raises_the_bar_for_cycling_the_battery() -> None:
     assert outlook is not None
     assert outlook.cycle_cost == 0.25
     assert outlook.cycle_spread == pytest.approx(0.40)
+
+
+def test_zone_prices_are_the_cost_thresholds() -> None:
+    zones = PriceModel(tariff_mode=TariffMode.TWO_ZONE)
+    assert zones.zone_thresholds(0.9) == (0.45, 0.95)
+    assert PriceModel().zone_thresholds(0.9) is None  # flat tariff
+    same = PriceModel(
+        tariff_mode=TariffMode.TWO_ZONE,
+        zone_cheap_per_kwh=0.7,
+        zone_dear_per_kwh=0.7,
+    )
+    assert same.zone_thresholds(0.9) is None
+
+
+def test_a_narrow_zone_difference_does_not_charge_from_the_grid() -> None:
+    narrow = PriceModel(
+        tariff_mode=TariffMode.TWO_ZONE,
+        zone_cheap_per_kwh=0.80,
+        zone_dear_per_kwh=0.95,
+    )
+    assert narrow.zone_thresholds(0.9) == (None, 0.95)

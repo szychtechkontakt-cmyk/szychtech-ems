@@ -400,6 +400,10 @@ views:
                 name: "Energia droga: rozładowuj powyżej ceny"
             grid_options:
               columns: full
+          - type: markdown
+            content: "Przy taryfie strefowej progi **tania** i **droga** nie są używane: EMS bierze ceny stref z karty **Taryfa i koszty** (chyba że cena zakupu to RCE plus narzut)."
+            grid_options:
+              columns: full
       - type: grid
         column_span: 2
         cards:
@@ -520,7 +524,7 @@ views:
             grid_options:
               columns: 12
           - type: markdown
-            content: "### Minimalizacja kosztów\n{% if is_state('select.dom_strategy', 'cost') %}**✅ Wybrana teraz**{% endif %}\n\nCel: kupować tanio, a magazyn zużywać, gdy prąd jest drogi.\n\n- Cena nie wyższa niż próg **tania**: ładuj magazyn z sieci.\n- Cena nie niższa niż próg **droga**: magazyn zasila dom.\n- Cena pomiędzy i brakuje PV: magazyn czeka na drogie godziny.\n- Nadwyżka PV poza tanimi godzinami ładuje magazyn.\n- Rezerwa tu nie działa.\n\n**Uwaga:** próg **droga** musi być nie wyższy niż Twoja cena w drogich godzinach, inaczej magazyn tylko czeka."
+            content: "### Minimalizacja kosztów\n{% if is_state('select.dom_strategy', 'cost') %}**✅ Wybrana teraz**{% endif %}\n\nCel: kupować tanio, a magazyn zużywać, gdy prąd jest drogi.\n\n- Cena nie wyższa niż próg **tania**: ładuj magazyn z sieci.\n- Cena nie niższa niż próg **droga**: magazyn zasila dom.\n- Cena pomiędzy i brakuje PV: magazyn czeka na drogie godziny.\n- Nadwyżka PV poza tanimi godzinami ładuje magazyn.\n- Rezerwa tu nie działa.\n\n**Taryfa strefowa:** progami są same ceny stref, nie musisz ich ustawiać. Ładowanie z sieci tylko wtedy, gdy różnica stref pokrywa straty i zużycie baterii."
             grid_options:
               columns: 12
           - type: markdown
