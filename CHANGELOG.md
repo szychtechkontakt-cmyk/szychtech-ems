@@ -3,9 +3,12 @@
 Format wzorowany na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/),
 wersjonowanie zgodne z [SemVer](https://semver.org/lang/pl/).
 
-## [Niewydane]
+## [0.1.1] - 2026-12-07
 
 ### Zmienione
+
+- Strategie kosztowe nie kupują prądu w tanich godzinach, gdy słońce daje już
+  nadwyżkę, a prognoza na resztę dnia wystarczy na napełnienie magazynu.
 
 - Przy taryfie strefowej progi "tania" i "droga" biorą się z cen stref.
   Wcześniej domyślny próg "droga" był wyższy niż cena drogiej strefy i magazyn

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -338,3 +339,25 @@ def test_at_or_below_the_reserve_nothing_discharges(
     )
     assert p.battery_setpoint_w is not None
     assert p.battery_setpoint_w >= 0
+
+
+@pytest.mark.parametrize(
+    ("pv", "remaining", "buys"),
+    [
+        (4000, 30000, False),  # sunny afternoon: the sun fills the battery
+        (4000, 3000, True),  # too little left today
+        (0, 30000, True),  # night: the morning peak comes before the sun
+    ],
+)
+def test_pv_forecast_alone_skips_buying_only_while_the_sun_shines(
+    pv: float, remaining: float, buys: bool
+) -> None:
+    p = plan(
+        snapshot(pv=pv, load=500, soc=40, price=0.4),
+        Strategy.COST,
+        forecast=Forecast(pv_remaining_wh=remaining),
+        **COST,
+    )
+    assert (ReasonCode.CHARGE_FROM_GRID_CHEAP in reasons(p)) is buys
+    if not buys:
+        assert reasons(p)[0] is ReasonCode.CHARGE_FROM_PV_SURPLUS

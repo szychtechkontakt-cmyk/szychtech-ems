@@ -12,7 +12,7 @@ zasadom opisanym w [docs/STEROWANIE.md](docs/STEROWANIE.md)**, na przykład:
 - wysłanie komendy na podstawie braku danych albo nieaktualnych danych,
 - zachowanie po restarcie inne niż bezpieczny stan wyjściowy.
 
-W wersji 0.1.0 nie istnieje adapter prawdziwego sprzętu, więc nic nie jest
+W wersji 0.1.1 nie istnieje adapter prawdziwego sprzętu, więc nic nie jest
 wysyłane do urządzeń.
 
 ## Obsługiwane wersje

@@ -1,6 +1,6 @@
 # SzychTech EMS - bezpieczeństwo i sterowanie
 
-> **W wersji 0.1.0 nic nie jest wysyłane do prawdziwych urządzeń.** Nie ma
+> **W wersji 0.1.1 nic nie jest wysyłane do prawdziwych urządzeń.** Nie ma
 > adaptera sprzętu, rzeczywistego sterowania nie da się wybrać ani uzbroić, a
 > każdy start Home Assistant zaczyna od trybu monitorowania. Ten dokument opisuje
 > zasady, które są już wbudowane i będą obowiązywały, gdy rzeczywiste sterowanie

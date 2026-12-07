@@ -1,4 +1,4 @@
-# SzychTech EMS - raport z audytu (wersja 0.1.0)
+# SzychTech EMS - raport z audytu (wersja 0.1.1)
 
 Data audytu: 6 grudnia 2026. Zakres: cały projekt, czyli silnik, integracja z
 Home Assistant, pulpit, testy, dokumentacja, pakiet HACS i licencja.
@@ -25,7 +25,7 @@ Home Assistant, pulpit, testy, dokumentacja, pakiet HACS i licencja.
 | Sensory i encje | poprawne | tłumaczenia pl i en kontrolowane testami, brak encji bez tłumaczenia stanów, atrybut `simulated` na wartościach wirtualnych |
 | Typowanie | czyste | `mypy` strict dla silnika i testów, `mypy` integracji względem prawdziwego HA w CI |
 | Obsługa wyjątków | poprawna | szerokie `except Exception` występują tylko w adapterach Modbus i MQTT i celowo zamieniają każdą awarię transportu na `AdapterError`; anulowanie zadania nie jest połykane |
-| Testy jednostkowe | przechodzą | 509 testów (Windows i Linux, Python 3.13), pokrycie silnika około 97 % (pomiar sprzed dodania prognozy i stref taryfowych) |
+| Testy jednostkowe | przechodzą | 512 testów (Windows i Linux, Python 3.13), pokrycie silnika około 97 % (pomiar sprzed dodania prognozy i stref taryfowych) |
 | Testy integracyjne | przechodzą | 101 testów z prawdziwym Home Assistant 2026.10.4 w CI, w tym tryby sterowania, zatrzymanie, przywracanie po restarcie i wyładowanie integracji |
 | Bezpieczeństwo sterowania | spełnione w zakresie wersji | patrz niżej |
 | Dokumentacja | kompletna | instalacja, konfiguracja, sterowanie, przykłady, architektura, lista zmian, polityka bezpieczeństwa, zasady współpracy; przykładowy kod z dokumentacji jest wykonywany w testach, a odnośniki sprawdzane |
@@ -138,8 +138,8 @@ dokumentacji.
   rynkowe są używane tylko po włączeniu RCE.
 - **Ocena jakości HA.** Nie przeprowadzono formalnej oceny wg skali jakości
   Home Assistant (`quality_scale`).
-- **Wydanie.** Wydanie 0.1.0 jest publikowane jako wersja wstępna (pre-release)
-  w GitHub. Wersja w manifeście to 0.1.0.
+- **Wydanie.** Wydania 0.1.0 i 0.1.1 są publikowane jako wersje wstępne
+  (pre-release) w GitHub. Wersja w manifeście to 0.1.1.
 - **Nowe funkcje bez próby na prawdziwej instalacji.** Prognoza PV, strefy
   taryfowe (G12, G12w), koszt zużycia baterii, ładowanie samochodu według
   ceny, alerty z dziennikiem w Logbooku oraz liczniki energii dla panelu
@@ -149,9 +149,9 @@ dokumentacji.
 
 ## Ocena gotowości do publikacji
 
-**Wersja 0.1.0 nadaje się do publikacji jako wersja wstępna (beta) w
+**Wersja 0.1.1 nadaje się do publikacji jako wersja wstępna (beta) w
 repozytorium niestandardowym HACS**, w trybach monitorowania, rekomendacji i
-sterowania na symulacji. Ostatni przebieg CI (commit `f4f1cca`) jest zielony:
+sterowania na symulacji. Wydanie tworzone jest tylko po zielonym przebiegu CI, który obejmuje:
 testy jednostkowe na Windows i Linuksie, testy integracyjne z Home Assistant
 2026.10.4, `hassfest` i walidacja HACS bez wyłączonego sprawdzania ikon marki.
 
@@ -166,5 +166,4 @@ sprzętu z profilami sprawdzonymi na prawdziwych urządzeniach.
 1. Zainstalować przez HACS na instancji testowej i dodać prawdziwe czujniki.
 2. Obserwować rekomendacje przez kilka dni w trybie monitorowania i porównać z
    rzeczywistością.
-3. Utworzyć wydanie 0.1.0 w GitHub z opisem z listy zmian.
-4. Dopiero potem planować adapter sprzętu, zaczynając od odczytów bez zapisów.
+3. Dopiero potem planować adapter sprzętu, zaczynając od odczytów bez zapisów.

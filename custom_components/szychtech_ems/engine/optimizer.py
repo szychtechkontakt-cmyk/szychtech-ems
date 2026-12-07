@@ -30,7 +30,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Final
 
-from .market import MarketInput, decide
+from .market import MIN_REFILL_SHARE, PV_FILL_FACTOR, MarketInput, decide
 from .models import BatterySpec, EnergySnapshot, GridLimits, InvalidDataError, Quantity
 from .prices import PriceOutlook
 from .reasons import ReasonCode, explain
@@ -259,6 +259,27 @@ class Optimizer:
             recs.append(_battery(0.0, ReasonCode.BATTERY_IDLE_BALANCED))
         return recs
 
+    def _sun_will_fill(self, net: float, soc: float, forecast: Forecast | None) -> bool:
+        """True when buying cheap energy is pointless: PV fills the battery today.
+
+        With a consumption forecast the expected surplus has to cover the room
+        in the battery. With a PV forecast alone this only holds while the sun
+        already gives a surplus, so charging at night (for the morning peak,
+        before the sun) is never skipped.
+        """
+        assert self.battery is not None
+        if forecast is None:
+            return False
+        headroom = self.battery.headroom_wh(soc)
+        surplus = forecast.expected_surplus_wh
+        if surplus is not None:
+            return surplus >= headroom
+        remaining = forecast.pv_remaining_wh
+        if remaining is None or net <= DEADBAND_W:
+            return False
+        room = max(headroom, MIN_REFILL_SHARE * self.battery.capacity_wh)
+        return remaining >= PV_FILL_FACTOR * room
+
     def _cost_rules(
         self, state: _State, soc: float, forecast: Forecast | None
     ) -> list[Recommendation] | None:
@@ -271,9 +292,7 @@ class Optimizer:
 
         if cheap is not None and price <= cheap and self._can_charge(soc) > 0:
             assert self.battery is not None
-            headroom = self.battery.headroom_wh(soc)
-            surplus = forecast.expected_surplus_wh if forecast else None
-            if surplus is None or surplus < headroom:
+            if not self._sun_will_fill(net, soc, forecast):
                 power = self._can_charge(soc)
                 return [
                     _battery(
