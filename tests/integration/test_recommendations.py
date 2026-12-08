@@ -27,7 +27,10 @@ CHEAP = "number.dom_cheap_energy_price"
 
 
 async def _setup(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory, when: str
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    when: str,
+    changes: dict[str, float] | None = None,
 ) -> MockConfigEntry:
     await hass.config.async_set_time_zone("UTC")
     freezer.move_to(when)
@@ -35,7 +38,7 @@ async def _setup(
         domain=DOMAIN,
         title="Dom",
         data={CONF_NAME: "Dom", CONF_SOURCE_MODE: "simulation"},
-        options=dict(SIMULATION_DEFAULTS),
+        options={**SIMULATION_DEFAULTS, **(changes or {})},
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -73,10 +76,22 @@ async def test_night_self_consumption_discharges(
     assert float(_state(hass, BATTERY_POWER).state) < 0
 
 
-async def test_cost_strategy_charges_from_cheap_night_grid(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+@pytest.mark.parametrize(
+    ("changes", "reason"),
+    [
+        # No sun: the dear evening has to be bought for at night.
+        ({"pv_peak_kw": 0.0, "battery_initial_soc": 15.0}, "charge_from_grid_cheap"),
+        # A sunny day lies between the night and the dear evening.
+        ({}, "hold_for_expensive_hours"),
+    ],
+)
+async def test_cost_strategy_at_a_cheap_night(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    changes: dict[str, float],
+    reason: str,
 ) -> None:
-    await _setup(hass, freezer, "2026-06-21 02:00:00+00:00")
+    await _setup(hass, freezer, "2026-06-21 02:00:00+00:00", changes)
 
     await hass.services.async_call(
         "select",
@@ -88,9 +103,10 @@ async def test_cost_strategy_charges_from_cheap_night_grid(
 
     assert _state(hass, STRATEGY).state == "cost"
     rec = _state(hass, RECOMMENDATION)
-    assert rec.state == "charge_from_grid_cheap"
+    assert rec.state == reason
     assert rec.attributes["strategy"] == "cost"
-    assert float(_state(hass, BATTERY_POWER).state) > 0
+    power = float(_state(hass, BATTERY_POWER).state)
+    assert power > 0 if reason == "charge_from_grid_cheap" else power == 0
 
 
 async def test_invalid_price_thresholds_are_rejected(

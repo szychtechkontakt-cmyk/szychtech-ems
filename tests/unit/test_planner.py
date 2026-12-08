@@ -151,8 +151,14 @@ def test_cost_without_battery_buys_and_sells_the_difference() -> None:
     assert cost_without_battery(two) == pytest.approx(1.0 - 1.0)
 
 
-def test_dear_deficit_counts_dear_hours_until_the_sun_takes_over() -> None:
-    # From 02:00: dear 06:00-08:00 lack the load, from 08:00 the sun covers it.
+def test_a_small_surplus_does_not_hide_a_dear_evening() -> None:
+    cloudy = hours(pv_at_noon=600)[2:]  # only 100 W over the load by day
+    # 06-08 and 16-22 lack 500 W each; eight hours bring back just 800 Wh.
+    assert dear_deficit_wh(cloudy, 1.2) == pytest.approx(1000 + 3000 - 800)
+
+
+def test_dear_deficit_counts_what_the_sun_does_not_bring() -> None:
+    # From 02:00: dear 06:00-08:00 lack the load, the sun then covers the rest.
     assert dear_deficit_wh(hours()[2:], 1.2) == pytest.approx(1000)
     assert dear_deficit_wh(hours(), None) is None
     assert dear_deficit_wh(hours(), 5.0) is None  # nothing known to be dear

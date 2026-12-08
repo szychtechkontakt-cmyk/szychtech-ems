@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from typing import Final
 
 from .models import BatterySpec, EnergySnapshot, GridLimits, Quantity, Reading
-from .optimizer import DEADBAND_W, Forecast, Optimizer, Preferences, Strategy
+from .optimizer import Forecast, Optimizer, Preferences, Strategy
 from .prices import PriceOutlook
 from .reasons import ReasonCode
 from .simulator import StepInputs, dispatch, next_soc_pct
@@ -70,25 +70,26 @@ class DayPlan:
 def dear_deficit_wh(
     hours: Sequence[HourInput], expensive_price: float | None
 ) -> float | None:
-    """Energy the house will lack in the coming dear hours, until the sun takes
-    over again. None without a threshold or without any dear hour ahead: then
-    nothing is known about what buying now would serve (a price read from a
+    """Energy that has to be stored now for the coming dear hours, after what
+    the sun brings in between.
+
+    None without a threshold or without any dear hour ahead: then nothing is
+    known about what buying now would serve (a price read from a
     sensor looks the same in every future hour), and the plain rules apply."""
     if expensive_price is None or not any(
         h.import_price >= expensive_price for h in hours
     ):
         return None
-    total = 0.0
-    lacking = False
-    for hour in hours:
-        lack = hour.load_w + hour.ev_w - hour.pv_w
-        if lack <= -DEADBAND_W and lacking:
-            break  # the sun refills from here on: later hours are its job
-        if lack > 0:
-            lacking = True
-            if hour.import_price >= expensive_price:
-                total += lack * STEP.total_seconds() / 3600
-    return total
+    # Backwards: a dear shortage adds to what has to be stored before it, and a
+    # surplus takes off only as much as it really brings.
+    needed = 0.0
+    for hour in reversed(hours):
+        lack = (hour.load_w + hour.ev_w - hour.pv_w) * STEP.total_seconds() / 3600
+        if lack < 0:
+            needed = max(needed + lack, 0.0)
+        elif hour.import_price >= expensive_price:
+            needed += lack
+    return needed
 
 
 def _day_energy(hours: Sequence[HourInput], day_offset: int) -> float | None:
