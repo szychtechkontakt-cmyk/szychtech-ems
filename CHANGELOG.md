@@ -3,6 +3,17 @@
 Format wzorowany na [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/),
 wersjonowanie zgodne z [SemVer](https://semver.org/lang/pl/).
 
+## [Niewydane]
+
+### Dodane
+
+- Plan na najbliższe 24 godziny: wykres naładowania magazynu, mocy i cen.
+- Porównanie kosztu wszystkich strategii na tych samych godzinach.
+- Najlepsze godziny startu bojlera, pralki, zmywarki i pompy ciepła.
+- Prognoza zużycia domu z historii Home Assistant. Strategie kosztowe kupują
+  prąd tylko, gdy magazyn nie ma jeszcze tyle, ile zabraknie w drogich
+  godzinach.
+
 ## [0.1.1] - 2026-12-07
 
 ### Zmienione

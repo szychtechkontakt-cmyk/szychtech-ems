@@ -198,6 +198,9 @@
       },
       "flow_diagram_portrait": {
         "name": "Energy flow diagram (phone)"
+      },
+      "plan_chart": {
+        "name": "Plan chart"
       }
     },
     "select": {
@@ -288,6 +291,32 @@
       }
     },
     "sensor": {
+      "plan_result": {
+        "name": "Plan: expected cost"
+      },
+      "best_strategy": {
+        "name": "Cheapest strategy",
+        "state": {
+          "self_consumption": "Maximum self-consumption",
+          "cost": "Cost minimisation",
+          "ev_priority": "EV charging priority",
+          "reserve": "Battery reserve protection",
+          "balanced": "Balanced",
+          "market": "Market prices (RCE)"
+        }
+      },
+      "window_boiler": {
+        "name": "Best start: water heater"
+      },
+      "window_washer": {
+        "name": "Best start: washing machine"
+      },
+      "window_dishwasher": {
+        "name": "Best start: dishwasher"
+      },
+      "window_heat_pump": {
+        "name": "Best start: heat pump"
+      },
       "recommendation": {
         "name": "Recommendation",
         "state": {

@@ -5,11 +5,15 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
+from xml.etree import ElementTree
 
 import dashboard
 import flow_svg
+import plan_svg
 import pytest
 import yaml
 
@@ -194,7 +198,12 @@ PHONE_ENTITY = "image.dom_energy_flow_diagram_phone"
 
 
 def pictures_of(result: dict[str, Any]) -> list[dict[str, Any]]:
-    return [c for c in all_cards(result) if c["type"] == "picture-entity"]
+    """The energy flow pictures (the plan chart is a picture of its own)."""
+    return [
+        c
+        for c in all_cards(result)
+        if c["type"] == "picture-entity" and "flow" in c["entity"]
+    ]
 
 
 def flow_section(result: dict[str, Any]) -> dict[str, Any]:
@@ -333,7 +342,7 @@ def test_phones_get_the_portrait_diagram_and_the_others_the_landscape() -> None:
 def test_without_the_phone_entity_the_wide_diagram_is_always_shown() -> None:
     e = {k: v for k, v in ids().items() if k != "flow_diagram_portrait"}
     result = dashboard.build_dashboard(e, simulation=True, language="pl")
-    pictures = [c for c in all_cards(result) if c["type"] == "picture-entity"]
+    pictures = pictures_of(result)
     assert len(pictures) == 1
     assert "visibility" not in pictures[0]
 
@@ -437,6 +446,43 @@ def test_reserve_card_says_why_the_reserve_is_not_enforced(
 def test_a_real_installation_never_mentions_the_simulation() -> None:
     text = json.dumps(build(simulation=False, language="en", **ENTITIES))
     assert "simulation" not in text
+
+
+def test_comparison_table_lists_the_cheapest_first() -> None:
+    jinja2 = pytest.importorskip("jinja2")
+    results = {"cost": -1.5, "market": 2.0}
+    attributes = {"results": results, "without_battery": 3.0}
+    text = (
+        jinja2.Environment()
+        .from_string(dashboard._comparison_table("sensor.best", "pl"))
+        .render(state_attr=lambda _entity, key: attributes[key])
+    )
+    assert text.index("Minimalizacja kosztów") < text.index("Ceny rynkowe")
+    assert "-1.50" in text
+    assert "Bez magazynu | 3.00" in text
+
+
+def test_the_plan_section_is_part_of_the_dashboard() -> None:
+    text = json.dumps(build(), ensure_ascii=False)
+    assert "Plan na najbliższe 24 godziny" in text
+    assert "Kiedy włączyć urządzenia" in text
+    assert "image.dom_plan_chart" in text
+
+
+def test_plan_picture_draws_the_steps_or_says_there_are_none() -> None:
+    step = SimpleNamespace(
+        start=datetime(2026, 6, 21, 12, tzinfo=UTC),
+        battery_w=1500.0,
+        soc_pct=60.0,
+        import_price=1.0,
+        export_price=0.4,
+    )
+    drawn = plan_svg.render_plan([step] * 24, "pl", 50.0)
+    ElementTree.fromstring(drawn)
+    assert "polyline" in drawn
+    empty = plan_svg.render_plan([], "en")
+    ElementTree.fromstring(empty)
+    assert "No data for a plan" in empty
 
 
 def test_settings_have_descriptive_names() -> None:

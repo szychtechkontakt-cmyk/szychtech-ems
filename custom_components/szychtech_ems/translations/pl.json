@@ -198,6 +198,9 @@
       },
       "flow_diagram_portrait": {
         "name": "Diagram przepływu energii (telefon)"
+      },
+      "plan_chart": {
+        "name": "Wykres planu"
       }
     },
     "select": {
@@ -288,6 +291,32 @@
       }
     },
     "sensor": {
+      "plan_result": {
+        "name": "Plan: przewidywany koszt"
+      },
+      "best_strategy": {
+        "name": "Najtańsza strategia",
+        "state": {
+          "self_consumption": "Maksymalna autokonsumpcja",
+          "cost": "Minimalizacja kosztów",
+          "ev_priority": "Priorytet ładowania EV",
+          "reserve": "Ochrona rezerwy baterii",
+          "balanced": "Tryb zrównoważony",
+          "market": "Ceny rynkowe (RCE)"
+        }
+      },
+      "window_boiler": {
+        "name": "Najlepszy start: bojler"
+      },
+      "window_washer": {
+        "name": "Najlepszy start: pralka"
+      },
+      "window_dishwasher": {
+        "name": "Najlepszy start: zmywarka"
+      },
+      "window_heat_pump": {
+        "name": "Najlepszy start: pompa ciepła"
+      },
       "recommendation": {
         "name": "Rekomendacja",
         "state": {

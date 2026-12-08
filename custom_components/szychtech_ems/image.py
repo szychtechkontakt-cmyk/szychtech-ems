@@ -12,6 +12,7 @@ from .dashboard import language_for
 from .engine.models import EnergySnapshot, Quantity
 from .entity import SzychEmsEntity
 from .flow_svg import LANDSCAPE, PORTRAIT, FlowInput, Layout, render_flow
+from .plan_svg import render_plan
 
 PARALLEL_UPDATES = 0
 
@@ -23,6 +24,10 @@ FLOW_DIAGRAM = ImageEntityDescription(
 FLOW_DIAGRAM_PORTRAIT = ImageEntityDescription(
     key="flow_diagram_portrait",
     translation_key="flow_diagram_portrait",
+)
+PLAN_CHART = ImageEntityDescription(
+    key="plan_chart",
+    translation_key="plan_chart",
 )
 LAYOUT_OF: dict[str, Layout] = {
     FLOW_DIAGRAM.key: LANDSCAPE,
@@ -66,10 +71,41 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     coordinator = entry.runtime_data
-    async_add_entities(
+    entities: list[ImageEntity] = [
         FlowDiagramImage(coordinator, description)
         for description in (FLOW_DIAGRAM, FLOW_DIAGRAM_PORTRAIT)
-    )
+    ]
+    if coordinator.battery is not None and (
+        coordinator.simulator is not None or coordinator.forecast_sources
+    ):
+        entities.append(PlanChartImage(coordinator))
+    async_add_entities(entities)
+
+
+class PlanChartImage(SzychEmsEntity, ImageEntity):
+    """The plan of the coming hours as a picture."""
+
+    _attr_content_type = "image/svg+xml"
+
+    def __init__(self, coordinator: EmsCoordinator) -> None:
+        SzychEmsEntity.__init__(self, coordinator, PLAN_CHART)
+        ImageEntity.__init__(self, coordinator.hass)
+        self._attr_image_last_updated = dt_util.utcnow()
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._attr_image_last_updated = self.coordinator.data.last_update
+        super()._handle_coordinator_update()
+
+    async def async_image(self) -> bytes | None:
+        planning = self.coordinator.data.planning
+        plan = planning.plan if planning is not None else None
+        svg = render_plan(
+            plan.steps if plan is not None else (),
+            language_for(self.hass.config.language),
+            planning.start_soc if planning is not None else None,
+        )
+        return svg.encode("utf-8")
 
 
 class FlowDiagramImage(SzychEmsEntity, ImageEntity):

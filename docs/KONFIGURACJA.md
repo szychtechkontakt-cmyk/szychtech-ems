@@ -221,6 +221,33 @@ ustąpi. Przykład automatyzacji wysyłającej alerty na telefon:
   dłuższe niż 10 minut nie są zliczane. Jeśli Twój falownik ma już własne
   czujniki energii, użyj raczej ich.
 
+### Plan na 24 godziny, porównanie strategii i urządzenia
+
+EMS odtwarza swój optymalizator godzina po godzinie dla przewidywanej
+produkcji, zużycia i cen. To szacunek: niczego nie wysyła i jest tyle wart, ile
+te przewidywania.
+
+- **Kiedy powstaje**: zawsze w symulacji. Przy istniejących encjach wymaga
+  czujników prognozy PV (reszta dnia i jutro) oraz czujnika zużycia domu. Cena
+  zakupu musi być znana (czujnik ceny, taryfa strefowa albo *RCE plus narzut*).
+- **Wynik**: koszt zakupu minus przychód ze sprzedaży, plus zużycie baterii,
+  minus wartość energii, która w magazynie przybyła. Mniej to lepiej, liczba
+  ujemna oznacza zysk.
+- **Porównanie strategii** liczy te same godziny każdą strategią. Wynik z jednej
+  doby nie przesądza, która strategia jest lepsza przez cały rok.
+- **Urządzenia**: najtańszy ciągły przedział na start (bojler 2 kW przez 3 h,
+  pralka 0,8 kW przez 2 h, zmywarka 1,2 kW przez 2 h, pompa ciepła 1,5 kW przez
+  4 h). Moce i czasy są przyjęte na stałe i służą do porównania godzin.
+- **Ładowanie samochodu** jest w planie przyjęte tak, jak się spodziewamy; plan
+  go nie przesuwa. Przy istniejących encjach nie jest przewidywane.
+- **Prognoza zużycia**: średnia z ostatnich 28 dni z długoterminowych statystyk
+  czujnika zużycia (czujnik musi mieć statystyki, a Home Assistant rejestrator),
+  osobno dni robocze i weekendy. Bez wystarczającej historii plan przyjmuje
+  bieżące zużycie. Źródło pokazuje atrybut `consumption_source`.
+- Przy znanej prognozie zużycia strategie kosztowe kupują prąd w tanich
+  godzinach tylko wtedy, gdy magazyn nie ma jeszcze tyle, ile zabraknie w
+  nadchodzących drogich godzinach.
+
 ## 5. Tryb sterowania i zatrzymanie
 
 - **Tryb sterowania**: *Tylko monitorowanie* (domyślny), *Rekomendacje* albo

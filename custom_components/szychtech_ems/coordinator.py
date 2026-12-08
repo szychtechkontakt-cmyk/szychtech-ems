@@ -40,6 +40,7 @@ from .engine.models import (
     Tariff,
 )
 from .engine.optimizer import Forecast, Optimizer, Plan, Preferences
+from .engine.planner import HourInput
 from .engine.prices import (
     BuyMode,
     HourPrice,
@@ -48,6 +49,7 @@ from .engine.prices import (
     build_outlook,
     extreme_hours,
 )
+from .engine.profiles import ev_charging_w, household_load_w, pv_clear_sky_w
 from .engine.safety import SafetyReport, SafetyValidator
 from .engine.simulator import (
     EnergyTotals,
@@ -62,6 +64,14 @@ from .installation import (
     forecast_sources,
     grid_from_options,
     inverted_quantities,
+)
+from .planning import (
+    LoadHistory,
+    PlanningData,
+    expected_load,
+    forecast_pv,
+    hour_starts,
+    make_plan,
 )
 from .rce import RceFeed
 from .sim_config import simulation_config_from_options
@@ -126,6 +136,7 @@ class EmsData:
     control: GateReport | None = None  # what the command gate did with the plan
     prices: PriceStatus | None = None  # the market price feed (RCE)
     forecast: PvForecast | None = None  # expected PV energy
+    planning: PlanningData | None = None  # the hours ahead
     # Entities mode: energy counted from the power sensors, Wh by sensor key.
     energy_wh: dict[str, float] = dataclasses.field(default_factory=dict)
     # Entities mode: problems per quantity, e.g. {"pv_power": "unavailable"}.
@@ -198,6 +209,12 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
             self.battery = battery_from_options(options)
             self.grid = grid_from_options(options)
         self.entity_sources = entity_sources(options)
+        self.load_history = LoadHistory(
+            hass,
+            self.entity_sources.get(Quantity.LOAD_POWER)
+            if self.source_mode is SourceMode.HA_ENTITIES
+            else None,
+        )
         self.forecast_sources = forecast_sources(options)
         self.inverted = inverted_quantities(options)
         if self.simulator is not None:
@@ -410,11 +427,113 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
             self.preferences, cheap_price=cheap, expensive_price=expensive
         )
 
+    def _expected_hours(
+        self,
+        raw: EnergySnapshot,
+        forecast: PvForecast | None,
+    ) -> tuple[list[HourInput], str]:
+        """PV, consumption and prices of the coming hours. ``raw`` is the
+        snapshot before tariff zones and market prices were put into it. Hours
+        that cannot be known (no PV forecast, no price) are left out."""
+        zone = self._local_zone()
+        starts = hour_starts(dt_util.now())
+        middles = [start + timedelta(minutes=30) for start in starts]
+        curve = self.rce.curve if self.rce_enabled else None
+        hours: list[HourInput] = []
+
+        def outlook_at(when: datetime, fixed: float | None) -> PriceOutlook | None:
+            if curve is None:
+                return None
+            return build_outlook(curve, self.price_model, when, fixed, tz=zone)
+
+        if self.simulator is not None:
+            cfg = self.simulator.config
+            for start, middle in zip(starts, middles, strict=True):
+                prices = self.simulator.prices_at(middle)
+                hours.append(
+                    HourInput(
+                        start=start,
+                        pv_w=pv_clear_sky_w(
+                            middle, cfg.pv_peak_w, cfg.sunrise_h, cfg.sunset_h
+                        ),
+                        load_w=household_load_w(middle, cfg.base_load_w),
+                        ev_w=ev_charging_w(middle, cfg.ev_charger_w, *cfg.ev_window_h),
+                        import_price=prices.import_per_kwh,
+                        export_price=prices.export_per_kwh,
+                        outlook=outlook_at(middle, prices.import_per_kwh),
+                    )
+                )
+            return hours, "simulation"
+
+        age = self.preferences.max_data_age
+        current_load = raw.fresh_value(Quantity.LOAD_POWER, age)
+        if forecast is None or current_load is None:
+            return [], "current"
+        today = starts[0].date()
+        pv = forecast_pv(
+            self.hass,
+            starts,
+            {
+                today: forecast.remaining_today_wh,
+                today + timedelta(days=1): forecast.tomorrow_wh,
+            },
+        )
+        loads, source = expected_load(
+            starts[: len(pv)], self.load_history.profile, current_load
+        )
+        base_import = raw.fresh_value(Quantity.IMPORT_PRICE, age)
+        base_export = raw.fresh_value(Quantity.EXPORT_PRICE, age) or 0.0
+        for start, middle, pv_w, load_w in zip(
+            starts, middles, pv, loads, strict=False
+        ):
+            fixed = self.price_model.fixed_price(base_import, middle.astimezone(zone))
+            buy, sell = fixed, base_export
+            mwh = curve.mwh_at(middle.astimezone(UTC)) if curve is not None else None
+            if mwh is not None:
+                buy = self.price_model.buy(mwh, fixed)
+                sell = self.price_model.sell(mwh)
+            if buy is None:
+                break
+            hours.append(
+                HourInput(
+                    start=start,
+                    pv_w=pv_w,
+                    load_w=load_w,
+                    ev_w=0.0,
+                    import_price=buy,
+                    export_price=sell,
+                    outlook=outlook_at(middle, fixed),
+                )
+            )
+        return hours, source
+
+    def _plan_ahead(
+        self,
+        raw: EnergySnapshot,
+        snapshot: EnergySnapshot,
+        forecast: PvForecast | None,
+    ) -> PlanningData | None:
+        hours, source = self._expected_hours(raw, forecast)
+        if not hours:
+            return None
+        return make_plan(
+            hours,
+            preferences=self._effective_preferences(hours[0].outlook),
+            battery=self.battery,
+            grid=self.grid,
+            soc_pct=snapshot.fresh_value(
+                Quantity.BATTERY_SOC, self.preferences.max_data_age
+            ),
+            wear_per_kwh=self.price_model.cycle_cost_per_kwh,
+            load_source=source,
+        )
+
     def _plan(
         self,
         snapshot: EnergySnapshot,
         outlook: PriceOutlook | None = None,
         forecast: PvForecast | None = None,
+        dear_deficit: float | None = None,
     ) -> tuple[Plan, SafetyReport]:
         optimizer = Optimizer(
             battery=self.battery,
@@ -426,9 +545,8 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
             forecast=Forecast(
                 pv_remaining_wh=forecast.remaining_today_wh if forecast else None,
                 pv_tomorrow_wh=forecast.tomorrow_wh if forecast else None,
-            )
-            if forecast is not None
-            else None,
+                dear_deficit_wh=dear_deficit,
+            ),
             outlook=outlook,
         )
         validator = SafetyValidator(
@@ -478,11 +596,19 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
                 powers_from_snapshot(snapshot, self.preferences.max_data_age),
             )
 
+        raw = snapshot
         snapshot, outlook, prices = self._apply_prices(snapshot)
         forecast = self._read_forecast()
-        plan = safety = None
-        if snapshot is not None:
-            plan, safety = self._plan(snapshot, outlook, forecast)
+        plan = safety = planning = None
+        if snapshot is not None and raw is not None:
+            await self.load_history.async_update(dt_util.utcnow())
+            planning = self._plan_ahead(raw, snapshot, forecast)
+            plan, safety = self._plan(
+                snapshot,
+                outlook,
+                forecast,
+                planning.dear_deficit_wh if planning else None,
+            )
 
         # Every command passes the gate; it decides whether anything is sent.
         control = await self.gate.async_process(safety, snapshot, dt_util.utcnow())
@@ -506,6 +632,7 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
             control=control,
             prices=prices,
             forecast=forecast,
+            planning=planning,
             energy_wh=dict(self.energy.totals),
             data_issues=data_issues,
         )

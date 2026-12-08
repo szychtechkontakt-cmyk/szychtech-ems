@@ -35,6 +35,7 @@ from .engine.reasons import ReasonCode
 from .engine.safety import CheckedAction, SafetyReport, Verdict
 from .engine.simulator import SimulationConfig, SimulationStatus
 from .entity import SzychEmsEntity, SzychEmsSimulatedEntity
+from .plan_sensors import plan_entities
 
 # Coordinator-based entities do not poll on their own.
 PARALLEL_UPDATES = 0
@@ -470,6 +471,9 @@ async def async_setup_entry(
             for description in FLOW_SENSORS
             if description.quantity in coordinator.entity_sources
         )
+    # The plan ahead needs expected PV: the model or the user's forecast.
+    if coordinator.simulator is not None or coordinator.forecast_sources:
+        entities.extend(plan_entities(coordinator))
     config = coordinator.simulation_config
     if config is not None:
         entities.extend(

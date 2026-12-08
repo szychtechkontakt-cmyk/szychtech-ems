@@ -125,6 +125,24 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
             "gdy tanio** (przy włączonym RCE) może zalecić przerwę w ładowaniu."
         ),
         "strategy_selected": "Wybrana teraz",
+        "plan_title": "Plan na najbliższe 24 godziny",
+        "plan_hint": (
+            "Szacunek: EMS odtwarza godzina po godzinie, co zrobiłby przy "
+            "przewidywanej produkcji, zużyciu i cenach. Niczego nie wysyła. "
+            "Bez prognozy PV plan nie powstaje."
+        ),
+        "plan_compare": "Porównanie strategii",
+        "plan_cost": "Koszt (mniej to lepiej)",
+        "plan_no_battery": "Bez magazynu",
+        "plan_unknown": "Brak danych do porównania.",
+        "d_title": "Kiedy włączyć urządzenia",
+        "d_device": "Urządzenie",
+        "d_start": "Start",
+        "d_saving": "Taniej niż teraz",
+        "d_boiler": "Bojler (2 kW, 3 h)",
+        "d_washer": "Pralka (0,8 kW, 2 h)",
+        "d_dishwasher": "Zmywarka (1,2 kW, 2 h)",
+        "d_heat_pump": "Pompa ciepła (1,5 kW, 4 h)",
         "control_state": "Stan sterowania",
         "control_mode": "Tryb sterowania",
         "manual_stop": "Zatrzymaj EMS",
@@ -256,6 +274,24 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
             "car only when cheap** (with RCE on) may recommend a charging pause."
         ),
         "strategy_selected": "Selected now",
+        "plan_title": "Plan for the next 24 hours",
+        "plan_hint": (
+            "An estimate: the EMS replays hour by hour what it would do with the "
+            "expected production, consumption and prices. Nothing is sent. "
+            "Without a PV forecast there is no plan."
+        ),
+        "plan_compare": "Strategy comparison",
+        "plan_cost": "Cost (lower is better)",
+        "plan_no_battery": "Without storage",
+        "plan_unknown": "No data to compare.",
+        "d_title": "When to run appliances",
+        "d_device": "Appliance",
+        "d_start": "Start",
+        "d_saving": "Cheaper than now",
+        "d_boiler": "Water heater (2 kW, 3 h)",
+        "d_washer": "Washing machine (0.8 kW, 2 h)",
+        "d_dishwasher": "Dishwasher (1.2 kW, 2 h)",
+        "d_heat_pump": "Heat pump (1.5 kW, 4 h)",
         "control_state": "Control state",
         "control_mode": "Control mode",
         "manual_stop": "Stop EMS",
@@ -552,6 +588,86 @@ def reserve_status(
     return {"type": "markdown", "content": "\n".join(lines)}
 
 
+DEVICE_ROWS: Final = (
+    ("window_boiler", "d_boiler"),
+    ("window_washer", "d_washer"),
+    ("window_dishwasher", "d_dishwasher"),
+    ("window_heat_pump", "d_heat_pump"),
+)
+
+
+def _comparison_table(entity: str, language: str) -> str:
+    """Markdown table of the cost of every strategy, cheapest first."""
+    t = TEXTS[language]
+    names = ", ".join(
+        f"'{key}': '{name}'" for key, (name, _text) in STRATEGY_TEXTS[language].items()
+    )
+    return (
+        f"{{% set r = state_attr('{entity}', 'results') %}}"
+        f"{{% set names = {{{names}}} %}}\n"
+        "{% if r %}\n"
+        f"| {t['strategy']} | {t['plan_cost']} |\n"
+        "|---|---|\n"
+        "{% for item in r.items() | sort(attribute='1') %}"
+        "| {{ names[item[0]] }} | {{ '%.2f' | format(item[1]) }} |\n"
+        "{% endfor %}\n"
+        f"| {t['plan_no_battery']} | "
+        f"{{{{ '%.2f' | format(state_attr('{entity}', 'without_battery')) }}}} |\n"
+        "{% else %}\n"
+        f"{t['plan_unknown']}\n"
+        "{% endif %}"
+    )
+
+
+def _device_table(e: Mapping[str, str], language: str) -> str:
+    """Markdown table of the best start of every appliance."""
+    t = TEXTS[language]
+    lines = [f"| {t['d_device']} | {t['d_start']} | {t['d_saving']} |\n|---|---|---|\n"]
+    for key, label in DEVICE_ROWS:
+        if key not in e:
+            continue
+        entity = e[key]
+        lines.append(
+            f"| {t[label]} | "
+            f"{{% set s = states('{entity}') %}}"
+            "{% if s not in ['unknown', 'unavailable'] %}"
+            "{{ as_timestamp(s) | timestamp_custom('%H:%M') }}"
+            "{% else %}-{% endif %} | "
+            f"{{% set v = state_attr('{entity}', 'saving') | float(0) %}}"
+            "{{ '%.2f' | format(v) }} |\n"
+        )
+    return "".join(lines)
+
+
+def plan_section(e: Mapping[str, str], language: str) -> dict[str, Any]:
+    """The plan ahead, the strategy comparison and the appliance hours."""
+    t = TEXTS[language]
+    cards: list[dict[str, Any]] = [
+        _heading(t["plan_title"], "mdi:calendar-clock"),
+        _full({"type": "markdown", "content": t["plan_hint"]}),
+    ]
+    if "plan_chart" in e:
+        cards.append(_full(flow_card(e["plan_chart"], "1000x600")))
+    if "best_strategy" in e:
+        cards.append(
+            {
+                "type": "markdown",
+                "title": t["plan_compare"],
+                "content": _comparison_table(e["best_strategy"], language),
+                "grid_options": {"columns": 24},
+            }
+        )
+    cards.append(
+        {
+            "type": "markdown",
+            "title": t["d_title"],
+            "content": _device_table(e, language),
+            "grid_options": {"columns": 24},
+        }
+    )
+    return {"type": "grid", "column_span": 4, "cards": cards}
+
+
 # --- naming --------------------------------------------------------------------
 
 _TRANSLITERATION = str.maketrans({"ł": "l", "Ł": "L", "ß": "ss", "ø": "o"})
@@ -717,6 +833,12 @@ def entity_ids(
     if simulation or any(options.get(key) for key in OPT_FORECAST_ENTITIES):
         add("sensor", "pv_forecast_remaining", main)
         add("sensor", "pv_forecast_tomorrow", main)
+        for device in ("boiler", "washer", "dishwasher", "heat_pump"):
+            add("sensor", f"window_{device}", main)
+        if has_battery(options):
+            add("image", "plan_chart", main)
+            add("sensor", "plan_result", main)
+            add("sensor", "best_strategy", main)
     if has_battery(options):
         add("sensor", "recommended_battery_power", main)
         add("number", "reserve_soc", main)
@@ -1266,6 +1388,9 @@ def build_dashboard(
                     _full({"type": "entities", "title": t[title], "entities": entries})
                 )
         sections.append({"type": "grid", "column_span": 2, "cards": rce_cards})
+
+    if "window_boiler" in e:
+        sections.append(plan_section(e, language))
 
     if "strategy" in e:
         sections.append(strategy_section(e["strategy"], language))

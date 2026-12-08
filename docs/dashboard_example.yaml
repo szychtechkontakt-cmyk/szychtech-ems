@@ -516,6 +516,39 @@ views:
         column_span: 4
         cards:
           - type: heading
+            heading: "Plan na najbliższe 24 godziny"
+            heading_style: title
+            icon: mdi:calendar-clock
+          - type: markdown
+            content: "Szacunek: EMS odtwarza godzina po godzinie, co zrobiłby przy przewidywanej produkcji, zużyciu i cenach. Niczego nie wysyła. Bez prognozy PV plan nie powstaje."
+            grid_options:
+              columns: full
+          - type: picture-entity
+            entity: image.dom_plan_chart
+            show_name: false
+            show_state: false
+            fit_mode: contain
+            tap_action:
+              action: none
+            hold_action:
+              action: none
+            aspect_ratio: "1000x600"
+            grid_options:
+              columns: full
+          - type: markdown
+            title: "Porównanie strategii"
+            content: "{% set r = state_attr('sensor.dom_cheapest_strategy', 'results') %}{% set names = {'self_consumption': 'Maksymalna autokonsumpcja', 'cost': 'Minimalizacja kosztów', 'ev_priority': 'Priorytet ładowania EV', 'reserve': 'Ochrona rezerwy baterii', 'balanced': 'Tryb zrównoważony', 'market': 'Ceny rynkowe (RCE)'} %}\n{% if r %}\n| Strategia | Koszt (mniej to lepiej) |\n|---|---|\n{% for item in r.items() | sort(attribute='1') %}| {{ names[item[0]] }} | {{ '%.2f' | format(item[1]) }} |\n{% endfor %}\n| Bez magazynu | {{ '%.2f' | format(state_attr('sensor.dom_cheapest_strategy', 'without_battery')) }} |\n{% else %}\nBrak danych do porównania.\n{% endif %}"
+            grid_options:
+              columns: 24
+          - type: markdown
+            title: "Kiedy włączyć urządzenia"
+            content: "| Urządzenie | Start | Taniej niż teraz |\n|---|---|---|\n| Bojler (2 kW, 3 h) | {% set s = states('sensor.dom_best_start_water_heater') %}{% if s not in ['unknown', 'unavailable'] %}{{ as_timestamp(s) | timestamp_custom('%H:%M') }}{% else %}-{% endif %} | {% set v = state_attr('sensor.dom_best_start_water_heater', 'saving') | float(0) %}{{ '%.2f' | format(v) }} |\n| Pralka (0,8 kW, 2 h) | {% set s = states('sensor.dom_best_start_washing_machine') %}{% if s not in ['unknown', 'unavailable'] %}{{ as_timestamp(s) | timestamp_custom('%H:%M') }}{% else %}-{% endif %} | {% set v = state_attr('sensor.dom_best_start_washing_machine', 'saving') | float(0) %}{{ '%.2f' | format(v) }} |\n| Zmywarka (1,2 kW, 2 h) | {% set s = states('sensor.dom_best_start_dishwasher') %}{% if s not in ['unknown', 'unavailable'] %}{{ as_timestamp(s) | timestamp_custom('%H:%M') }}{% else %}-{% endif %} | {% set v = state_attr('sensor.dom_best_start_dishwasher', 'saving') | float(0) %}{{ '%.2f' | format(v) }} |\n| Pompa ciepła (1,5 kW, 4 h) | {% set s = states('sensor.dom_best_start_heat_pump') %}{% if s not in ['unknown', 'unavailable'] %}{{ as_timestamp(s) | timestamp_custom('%H:%M') }}{% else %}-{% endif %} | {% set v = state_attr('sensor.dom_best_start_heat_pump', 'saving') | float(0) %}{{ '%.2f' | format(v) }} |\n"
+            grid_options:
+              columns: 24
+      - type: grid
+        column_span: 4
+        cards:
+          - type: heading
             heading: "Jak działają strategie"
             heading_style: title
             icon: mdi:strategy

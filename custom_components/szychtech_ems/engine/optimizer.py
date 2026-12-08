@@ -105,6 +105,9 @@ class Forecast:
     pv_remaining_wh: float | None = None
     load_remaining_wh: float | None = None
     pv_tomorrow_wh: float | None = None
+    # Energy the house will lack in the coming dear hours (needs a consumption
+    # forecast); the cost rules then buy only until the battery holds it.
+    dear_deficit_wh: float | None = None
 
     @property
     def pv_ahead_wh(self) -> float | None:
@@ -203,7 +206,8 @@ class Optimizer:
 
     # --- battery limits ---------------------------------------------------------
 
-    def _floor_soc(self) -> float:
+    def floor_soc(self) -> float:
+        """The charge below which the chosen strategy does not discharge."""
         assert self.battery is not None
         if self.prefs.strategy in (
             Strategy.RESERVE,
@@ -219,7 +223,7 @@ class Optimizer:
 
     def _can_discharge(self, soc: float) -> float:
         assert self.battery is not None
-        return self.battery.max_discharge_w if soc > self._floor_soc() else 0.0
+        return self.battery.max_discharge_w if soc > self.floor_soc() else 0.0
 
     # --- rules --------------------------------------------------------------------
 
@@ -252,7 +256,7 @@ class Optimizer:
                     _battery(
                         0.0,
                         ReasonCode.HOLD_RESERVE,
-                        {"reserve": self._floor_soc()},
+                        {"reserve": self.floor_soc()},
                     )
                 )
         else:
@@ -280,6 +284,14 @@ class Optimizer:
         room = max(headroom, MIN_REFILL_SHARE * self.battery.capacity_wh)
         return remaining >= PV_FILL_FACTOR * room
 
+    def _holds_enough(self, soc: float, forecast: Forecast | None) -> bool:
+        """True when the battery already holds what the dear hours will need."""
+        assert self.battery is not None
+        if forecast is None or forecast.dear_deficit_wh is None:
+            return False
+        above = max(soc - self.floor_soc(), 0.0) / 100 * self.battery.capacity_wh
+        return above * self.battery.discharge_efficiency >= forecast.dear_deficit_wh
+
     def _cost_rules(
         self, state: _State, soc: float, forecast: Forecast | None
     ) -> list[Recommendation] | None:
@@ -292,7 +304,9 @@ class Optimizer:
 
         if cheap is not None and price <= cheap and self._can_charge(soc) > 0:
             assert self.battery is not None
-            if not self._sun_will_fill(net, soc, forecast):
+            if not self._sun_will_fill(net, soc, forecast) and not self._holds_enough(
+                soc, forecast
+            ):
                 power = self._can_charge(soc)
                 return [
                     _battery(
