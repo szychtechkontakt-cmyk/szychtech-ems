@@ -79,12 +79,15 @@ def dear_deficit_wh(
     ):
         return None
     total = 0.0
+    lacking = False
     for hour in hours:
         lack = hour.load_w + hour.ev_w - hour.pv_w
-        if lack <= -DEADBAND_W and total > 0:
-            break  # the sun refills from here on
-        if lack > 0 and hour.import_price >= expensive_price:
-            total += lack * STEP.total_seconds() / 3600
+        if lack <= -DEADBAND_W and lacking:
+            break  # the sun refills from here on: later hours are its job
+        if lack > 0:
+            lacking = True
+            if hour.import_price >= expensive_price:
+                total += lack * STEP.total_seconds() / 3600
     return total
 
 

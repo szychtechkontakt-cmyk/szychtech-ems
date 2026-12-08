@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -155,6 +156,12 @@ def test_dear_deficit_counts_dear_hours_until_the_sun_takes_over() -> None:
     assert dear_deficit_wh(hours()[2:], 1.2) == pytest.approx(1000)
     assert dear_deficit_wh(hours(), None) is None
     assert dear_deficit_wh(hours(), 5.0) is None  # nothing known to be dear
+    # Dear hours only after a sunny day: the sun serves them, not the night.
+    evening = [
+        replace(h, import_price=1.3 if 17 <= h.start.hour < 21 else 0.4)
+        for h in hours(48)[2:]
+    ]
+    assert dear_deficit_wh(evening, 1.2) == 0
 
 
 def test_cost_rules_stop_buying_once_the_battery_holds_enough() -> None:
