@@ -133,7 +133,7 @@ def test_flipped_grid_sign_is_found() -> None:
     finding = next(f for f in report.findings if f.code is FindingCode.FLIP_GRID)
     assert finding.subject == "grid_power"
     assert finding.detail is not None
-    assert finding.detail["after_w"] < finding.detail["mismatch_w"]
+    assert float(finding.detail["after_w"]) < float(finding.detail["mismatch_w"])
 
 
 def test_flipped_battery_sign_is_found() -> None:

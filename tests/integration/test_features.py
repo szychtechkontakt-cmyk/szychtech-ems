@@ -380,7 +380,9 @@ async def test_a_long_failure_and_a_silent_sensor_raise_alerts_and_clear(
             tomorrow_peak_sell=None,
             tomorrow_peak_hour=None,
         )
-        return SimpleNamespace(prices=prices, data_issues=issues, plan=None)
+        return SimpleNamespace(
+            prices=prices, data_issues=issues, plan=None, commissioning=None
+        )
 
     with (
         patch(
