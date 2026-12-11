@@ -125,6 +125,19 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
             "gdy tanio** (przy włączonym RCE) może zalecić przerwę w ładowaniu."
         ),
         "strategy_selected": "Wybrana teraz",
+        "check_title": "Kontrola instalacji",
+        "check_hint": (
+            "EMS obserwuje odczyty z Twoich czujników i sprawdza, czy mają "
+            "sens: czy bilans mocy się zgadza, czy znaki mocy sieci i "
+            "baterii są dobre, czy żaden czujnik się nie zawiesił i czy "
+            "jednostki są prawdziwe. Zielone **OK** oznacza, że można ufać "
+            "rekomendacjom. Ocena potrzebuje kilkunastu minut danych, a "
+            "najlepiej kilku godzin z produkcją PV i zużyciem."
+        ),
+        "check_state": "Wynik",
+        "check_samples": "pomiarów",
+        "check_minutes": "min obserwacji",
+        "check_none": "Nic niepokojącego.",
         "plan_title": "Plan na najbliższe 24 godziny",
         "plan_hint": (
             "Szacunek: EMS odtwarza godzina po godzinie, co zrobiłby przy "
@@ -274,6 +287,20 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
             "car only when cheap** (with RCE on) may recommend a charging pause."
         ),
         "strategy_selected": "Selected now",
+        "check_title": "Installation check",
+        "check_hint": (
+            "The EMS watches the readings of your sensors and checks that "
+            "they make sense: that the power balance holds, that the grid "
+            "and battery signs are right, that no sensor has frozen and "
+            "that the units are real. A green **OK** means the "
+            "recommendations can be trusted. The verdict needs a few "
+            "minutes of data, ideally a few hours with PV production and "
+            "consumption."
+        ),
+        "check_state": "Result",
+        "check_samples": "samples",
+        "check_minutes": "min observed",
+        "check_none": "Nothing worrying.",
         "plan_title": "Plan for the next 24 hours",
         "plan_hint": (
             "An estimate: the EMS replays hour by hour what it would do with the "
@@ -665,6 +692,29 @@ def plan_section(e: Mapping[str, str], language: str) -> dict[str, Any]:
             "grid_options": {"columns": 24},
         }
     )
+    return {"type": "grid", "column_span": 4, "cards": cards}
+
+
+def installation_check_section(entity: str, language: str) -> dict[str, Any]:
+    """The installation check: verdict and what looks wrong, in words."""
+    t = TEXTS[language]
+    content = (
+        f"**{t['check_state']}:** {{{{ states('{entity}') }}}}  \n"
+        f"{{{{ state_attr('{entity}', 'samples') or 0 }}}} {t['check_samples']}, "
+        f"{{{{ state_attr('{entity}', 'observed_minutes') or 0 }}}} "
+        f"{t['check_minutes']}\n\n"
+        f"{{% set f = state_attr('{entity}', 'findings') or [] %}}"
+        f"{{% if f | length == 0 %}}{t['check_none']}"
+        "{% else %}{% for i in f %}"
+        "{% if i.severity == 'problem' %}🔴{% elif i.severity == 'warning' %}🟠"
+        "{% else %}🔵{% endif %} {{ i.explanation }}\n\n"
+        "{% endfor %}{% endif %}"
+    )
+    cards: list[dict[str, Any]] = [
+        _heading(t["check_title"], "mdi:clipboard-check-outline"),
+        _full({"type": "markdown", "content": t["check_hint"]}),
+        _full({"type": "markdown", "content": content}),
+    ]
     return {"type": "grid", "column_span": 4, "cards": cards}
 
 
@@ -1388,6 +1438,9 @@ def build_dashboard(
                     _full({"type": "entities", "title": t[title], "entities": entries})
                 )
         sections.append({"type": "grid", "column_span": 2, "cards": rce_cards})
+
+    if "installation_check" in e:
+        sections.append(installation_check_section(e["installation_check"], language))
 
     if "window_boiler" in e:
         sections.append(plan_section(e, language))

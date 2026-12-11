@@ -388,6 +388,15 @@
           "ok": "OK"
         }
       },
+      "installation_check": {
+        "name": "Installation check",
+        "state": {
+          "collecting": "Collecting data",
+          "ok": "OK",
+          "warning": "Check the sensors",
+          "problem": "Do not trust the advice"
+        }
+      },
       "control_state": {
         "name": "Control state",
         "state": {

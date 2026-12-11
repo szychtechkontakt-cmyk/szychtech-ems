@@ -211,3 +211,59 @@ async def test_options_flow_changes_entities(hass: HomeAssistant) -> None:
     assert entry.options[CONF_PV_POWER_ENTITY] == "sensor.other_pv"
     # 1000 W PV - 1300 W house: now a deficit, so the battery discharges.
     assert _state(hass, "sensor.dom_recommendation").state == "discharge_to_cover_load"
+
+
+async def _observe(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, steps: int
+) -> None:
+    """Let the installation check watch the sensors for ``steps`` updates."""
+    coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    for _ in range(steps):
+        freezer.tick(timedelta(seconds=30))
+        _set_states(hass)  # fresh reports, as live sensors give
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+
+
+async def test_installation_check_starts_collecting(hass: HomeAssistant) -> None:
+    _set_states(hass)
+    await _setup(hass)
+    check = _state(hass, "sensor.dom_installation_check")
+    assert check.state == "collecting"
+    assert check.attributes["findings"] != []  # missing sensors are listed
+
+
+async def test_installation_check_is_ok_for_consistent_sensors(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    _set_states(hass)
+    await _setup(hass)
+    await _observe(hass, freezer, 25)
+    check = _state(hass, "sensor.dom_installation_check")
+    assert check.state == "ok"
+    assert check.attributes["samples"] >= 20
+    assert {f["code"] for f in check.attributes["findings"]} <= {"missing_sensor"}
+
+
+async def test_installation_check_finds_a_wrong_grid_sign(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """The vendor sign is not inverted although this meter needs it."""
+    _set_states(hass)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Dom",
+        data={CONF_NAME: "Dom", CONF_SOURCE_MODE: "ha_entities"},
+        options={**ENTITIES, **INSTALLATION_DEFAULTS, CONF_INVERT_GRID_SIGN: False},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    await _observe(hass, freezer, 25)
+    check = _state(hass, "sensor.dom_installation_check")
+    assert check.state == "problem"
+    codes = {f["code"] for f in check.attributes["findings"]}
+    assert "flip_grid" in codes
+    finding = next(f for f in check.attributes["findings"] if f["code"] == "flip_grid")
+    assert "oddawanie" in finding["explanation"] or "export" in finding["explanation"]

@@ -5,8 +5,15 @@ wersjonowanie zgodne z [SemVer](https://semver.org/lang/pl/).
 
 ## [Niewydane]
 
+## [0.1.2] - 2026-12-11
+
 ### Dodane
 
+- Kontrola instalacji dla prawdziwych czujników: wykrywa odwrócony znak mocy
+  sieci i baterii (z bilansu mocy), stan naładowania sprzeczny z mocą baterii,
+  zawieszone, nieaktualne i nierealne czujniki oraz brakujące czujniki. Czujnik
+  z wynikiem, sekcja na pulpicie, wpis w diagnostyce i alert, gdy poważny
+  problem trwa ponad godzinę.
 - Plan na najbliższe 24 godziny: wykres naładowania magazynu, mocy i cen.
 - Porównanie kosztu wszystkich strategii na tych samych godzinach.
 - Najlepsze godziny startu bojlera, pralki, zmywarki i pompy ciepła.

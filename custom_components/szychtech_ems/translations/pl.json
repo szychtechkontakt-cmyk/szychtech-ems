@@ -388,6 +388,15 @@
           "ok": "OK"
         }
       },
+      "installation_check": {
+        "name": "Kontrola instalacji",
+        "state": {
+          "collecting": "Zbieranie danych",
+          "ok": "OK",
+          "warning": "Sprawdź czujniki",
+          "problem": "Nie ufaj rekomendacjom"
+        }
+      },
       "control_state": {
         "name": "Stan sterowania",
         "state": {

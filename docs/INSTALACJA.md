@@ -1,6 +1,6 @@
 # SzychTech EMS - instrukcja instalacji
 
-SzychTech EMS to integracja do Home Assistant. W tej wersji (0.1.1) pracuje
+SzychTech EMS to integracja do Home Assistant. W tej wersji (0.1.2) pracuje
 w trybie monitorowania, rekomendacji i sterowania na symulacji. Nie wysyła
 żadnych komend do prawdziwych urządzeń. Szczegóły: [STEROWANIE.md](STEROWANIE.md).
 

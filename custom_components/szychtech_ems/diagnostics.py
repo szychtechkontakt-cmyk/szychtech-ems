@@ -39,6 +39,23 @@ async def async_get_config_entry_diagnostics(
             "last_update": data.last_update.isoformat(),
             "update_count": data.update_count,
             "data_issues": dict(data.data_issues),
+            "installation_check": None
+            if data.commissioning is None
+            else {
+                "verdict": data.commissioning.verdict.value,
+                "samples": data.commissioning.samples,
+                "observed_seconds": data.commissioning.span.total_seconds(),
+                "balance_mismatch_w": data.commissioning.balance_mismatch_w,
+                "findings": [
+                    {
+                        "code": finding.code.value,
+                        "severity": finding.severity.value,
+                        "sensor": finding.subject,
+                        "detail": dict(finding.detail or {}),
+                    }
+                    for finding in data.commissioning.findings
+                ],
+            },
             "entity_sources": {
                 quantity.value: entity_id
                 for quantity, entity_id in coordinator.entity_sources.items()

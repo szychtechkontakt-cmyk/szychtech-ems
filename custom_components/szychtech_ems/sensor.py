@@ -27,6 +27,8 @@ from homeassistant.util import dt as dt_util
 
 from .const import EmsStatus, OperatingMode, SourceMode
 from .coordinator import EmsCoordinator, EmsData, SimulationData, SzychEmsConfigEntry
+from .engine.commissioning import Verdict as CheckVerdict
+from .engine.commissioning import explain_finding
 from .engine.control import GateState
 from .engine.models import Quantity
 from .engine.optimizer import ActionKind
@@ -466,6 +468,9 @@ async def async_setup_entry(
         ]
     )
     if coordinator.source_mode is SourceMode.HA_ENTITIES:
+        entities.append(
+            InstallationCheckSensor(coordinator, INSTALLATION_CHECK_DESCRIPTION)
+        )
         entities.extend(
             SzychEmsFlowSensor(coordinator, description)
             for description in FLOW_SENSORS
@@ -570,6 +575,48 @@ class SzychEmsSimulationSensor(SzychEmsSimulatedEntity, SensorEntity):
         if simulation is None:
             return None
         return self.entity_description.value_fn(simulation)
+
+
+INSTALLATION_CHECK_DESCRIPTION = SensorEntityDescription(
+    key="installation_check",
+    translation_key="installation_check",
+    device_class=SensorDeviceClass.ENUM,
+    options=[verdict.value for verdict in CheckVerdict],
+)
+
+
+class InstallationCheckSensor(SzychEmsEntity, SensorEntity):
+    """Whether the data of the real sensors makes sense (signs, units, freezes).
+
+    The state is the verdict; the attributes list what looks wrong, in words,
+    and how many samples the verdict rests on.
+    """
+
+    @property
+    def native_value(self) -> str | None:
+        report = self.coordinator.data.commissioning
+        return report.verdict.value if report is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        report = self.coordinator.data.commissioning
+        if report is None:
+            return {}
+        language = self.hass.config.language if self.hass else "en"
+        return {
+            "samples": report.samples,
+            "observed_minutes": round(report.span.total_seconds() / 60),
+            "balance_mismatch_w": report.balance_mismatch_w,
+            "findings": [
+                {
+                    "code": finding.code.value,
+                    "severity": finding.severity.value,
+                    "sensor": finding.subject,
+                    "explanation": explain_finding(finding, language),
+                }
+                for finding in report.findings
+            ],
+        }
 
 
 class _PlanSensor(SzychEmsEntity, SensorEntity):

@@ -26,6 +26,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .engine.commissioning import Severity, explain_finding
 from .engine.models import InvalidDataError
 
 if TYPE_CHECKING:
@@ -36,6 +37,7 @@ EVENT_ALERT: Final = f"{DOMAIN}_alert"
 
 RCE_ERROR_AFTER: Final = timedelta(hours=1)
 DATA_PROBLEM_AFTER: Final = timedelta(minutes=10)
+INSTALLATION_PROBLEM_AFTER: Final = timedelta(hours=1)
 
 TEXTS: Final[dict[str, dict[str, str]]] = {
     "pl": {
@@ -54,6 +56,12 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
             "Czujniki nie dostarczają użytecznych danych od ponad 10 minut: "
             "{sensors}. EMS nie wyda rekomendacji na ich podstawie."
         ),
+        "installation_problem.title": "SzychTech EMS: dane z czujników są podejrzane",
+        "installation_problem.message": (
+            "Kontrola instalacji znalazła problem, który trwa od ponad "
+            "godziny. Nie ufaj rekomendacjom, dopóki go nie poprawisz. "
+            "{details}"
+        ),
     },
     "en": {
         "price_peak_tomorrow.title": "SzychTech EMS: price peak tomorrow",
@@ -70,6 +78,12 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "data_problem.message": (
             "Sensors have given no usable data for over 10 minutes: {sensors}. "
             "The EMS will not advise on their basis."
+        ),
+        "installation_problem.title": "SzychTech EMS: sensor data looks wrong",
+        "installation_problem.message": (
+            "The installation check has found a problem that has lasted "
+            "over an hour. Do not trust the recommendations until it is "
+            "fixed. {details}"
         ),
     },
 }
@@ -150,6 +164,21 @@ class AlertCenter:
             settings,
             language,
             {"sensors": sensors},
+        )
+        report = data.commissioning
+        problems = (
+            [f for f in report.findings if f.severity is Severity.PROBLEM]
+            if report is not None
+            else []
+        )
+        self._timed(
+            "installation_problem",
+            bool(problems),
+            INSTALLATION_PROBLEM_AFTER,
+            now,
+            settings,
+            language,
+            {"details": " ".join(explain_finding(f, language) for f in problems)},
         )
         if (
             prices is not None

@@ -21,7 +21,35 @@ się nietrafne, i właśnie to chcesz sprawdzić.
 
 ## Dzień pierwszy: czy dane są poprawne
 
-Sprawdź w tej kolejności:
+Najpierw spójrz na czujnik **Kontrola instalacji** i sekcję o tej samej
+nazwie na pulpicie. EMS sam obserwuje odczyty i po kilkunastu minutach mówi,
+co wygląda źle:
+
+| Wynik | Znaczenie |
+|---|---|
+| Zbieranie danych | za mało pomiarów, poczekaj (najlepiej kilka godzin w dzień z produkcją PV) |
+| OK | bilans mocy się zgadza, nic nie wygląda na zawieszone |
+| Sprawdź czujniki | ostrzeżenie, na przykład bilans się nie zgadza albo czujnik stoi |
+| Nie ufaj rekomendacjom | prawdopodobny błąd znaku albo jednostki, EMS podaje, co zmienić |
+
+Najczęstsze znaleziska i co z nimi zrobić:
+
+- **Odwrócony znak sieci albo baterii.** Zmień w ustawieniach integracji
+  odpowiednią opcję na przeciwną (EMS napisze którą). Po zmianie ustawień
+  integracja przeładowuje się i kontrola zaczyna od zera, więc odczekaj
+  kilkanaście minut na nowy wynik.
+- **Stan naładowania przeciwny do mocy baterii.** Zły znak mocy baterii albo
+  zły czujnik stanu naładowania.
+- **Bilans się nie zgadza, a zamiana znaków nie pomaga.** Zwykle czujnik mocy
+  domu nie obejmuje ładowarki auta, falownika albo pompy ciepła, albo jeden
+  czujnik jest w złej jednostce.
+- **Czujnik zawieszony albo nieaktualny.** Sprawdź integrację falownika.
+- **Nierealna moc.** Czujnik jest w złej jednostce (na przykład mW zamiast W).
+
+Alert "dane z czujników są podejrzane" przychodzi, gdy poważny problem trwa
+ponad godzinę, więc nie musisz co chwilę zaglądać na pulpit.
+
+Potem sprawdź ręcznie:
 
 - Status integracji to **OK**. Jeśli nie, atrybut `data_issues` czujnika statusu
   pokaże winowajcę.

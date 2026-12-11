@@ -27,6 +27,7 @@ from .const import (
     SourceMode,
 )
 from .engine.adapters.base import CommandKind
+from .engine.commissioning import CommissioningMonitor, CommissioningReport
 from .engine.control import CommandGate, ControlMode, GateReport, GateSettings
 from .engine.energy import EnergyAccumulator, powers_from_snapshot
 from .engine.forecast import PvForecast, parse_energy_wh, simulated_pv_forecast
@@ -141,6 +142,8 @@ class EmsData:
     energy_wh: dict[str, float] = dataclasses.field(default_factory=dict)
     # Entities mode: problems per quantity, e.g. {"pv_power": "unavailable"}.
     data_issues: dict[str, str] = dataclasses.field(default_factory=dict)
+    # Entities mode: does the data from the real sensors make sense?
+    commissioning: CommissioningReport | None = None
 
 
 class EmsCoordinator(DataUpdateCoordinator[EmsData]):
@@ -189,6 +192,8 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
         self.rce = RceFeed(hass)
         # Energy counted from power sensors (entities mode), alerts and the log.
         self.energy = EnergyAccumulator()
+        # Entities mode: watches the live readings for faulty signs and units.
+        self.commissioning = CommissioningMonitor()
         self.alert_settings = AlertSettings()
         self.alerts = AlertCenter(hass, config_entry.entry_id, config_entry.title)
         # Safe state at every start: monitoring, not armed, not stopped.
@@ -596,6 +601,18 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
                 powers_from_snapshot(snapshot, self.preferences.max_data_age),
             )
 
+        commissioning = None
+        if self.source_mode is SourceMode.HA_ENTITIES and snapshot is not None:
+            max_age = self.preferences.max_data_age
+            self.commissioning.add(snapshot, max_age)
+            commissioning = self.commissioning.evaluate(
+                snapshot,
+                configured=frozenset(self.entity_sources),
+                max_age=max_age,
+                battery=self.battery,
+                grid=self.grid,
+            )
+
         raw = snapshot
         snapshot, outlook, prices = self._apply_prices(snapshot)
         forecast = self._read_forecast()
@@ -635,6 +652,7 @@ class EmsCoordinator(DataUpdateCoordinator[EmsData]):
             planning=planning,
             energy_wh=dict(self.energy.totals),
             data_issues=data_issues,
+            commissioning=commissioning,
         )
         if self.ready:
             self.publish_events(data)

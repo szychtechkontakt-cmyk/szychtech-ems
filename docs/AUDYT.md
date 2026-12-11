@@ -1,4 +1,4 @@
-# SzychTech EMS - raport z audytu (wersja 0.1.1)
+# SzychTech EMS - raport z audytu (wersja 0.1.2)
 
 Data audytu: 6 grudnia 2026. Zakres: cały projekt, czyli silnik, integracja z
 Home Assistant, pulpit, testy, dokumentacja, pakiet HACS i licencja.
@@ -138,8 +138,8 @@ dokumentacji.
   rynkowe są używane tylko po włączeniu RCE.
 - **Ocena jakości HA.** Nie przeprowadzono formalnej oceny wg skali jakości
   Home Assistant (`quality_scale`).
-- **Wydanie.** Wydania 0.1.0 i 0.1.1 są publikowane jako wersje wstępne
-  (pre-release) w GitHub. Wersja w manifeście to 0.1.1.
+- **Wydanie.** Wydania 0.1.0, 0.1.1 i 0.1.2 są publikowane jako wersje
+  wstępne (pre-release) w GitHub. Wersja w manifeście to 0.1.2.
 - **Nowe funkcje bez próby na prawdziwej instalacji.** Prognoza PV, strefy
   taryfowe (G12, G12w), koszt zużycia baterii, ładowanie samochodu według
   ceny, alerty z dziennikiem w Logbooku oraz liczniki energii dla panelu
@@ -149,7 +149,7 @@ dokumentacji.
 
 ## Ocena gotowości do publikacji
 
-**Wersja 0.1.1 nadaje się do publikacji jako wersja wstępna (beta) w
+**Wersja 0.1.2 nadaje się do publikacji jako wersja wstępna (beta) w
 repozytorium niestandardowym HACS**, w trybach monitorowania, rekomendacji i
 sterowania na symulacji. Wydanie tworzone jest tylko po zielonym przebiegu CI, który obejmuje:
 testy jednostkowe na Windows i Linuksie, testy integracyjne z Home Assistant
